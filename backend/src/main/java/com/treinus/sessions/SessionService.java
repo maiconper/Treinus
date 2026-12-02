@@ -291,6 +291,30 @@ public class SessionService {
     }
 
     /**
+     * Registra (ou limpa, com {@code null}) a percepção de esforço do exercício (1–5).
+     * Só em sessão ativa e só para exercício que já tem séries — pulado ou sem séries não tem o que avaliar.
+     */
+    @Transactional
+    public SessionResponse setPerceivedEffort(UUID sessionId, UUID sessionExerciseId,
+            PerceivedEffortRequest request, UUID userId) {
+        TrainingSession session = findActiveSession(sessionId, userId);
+        SessionExercise se = sessionExerciseRepository.findByIdAndSessionId(sessionExerciseId, sessionId)
+                .orElseThrow(() -> ResourceNotFoundException.of("SessionExercise", sessionExerciseId));
+
+        if (se.getStatus() == SessionExerciseStatus.SKIPPED) {
+            throw new BusinessException("Cannot rate effort of a skipped exercise");
+        }
+        if (se.getSets().isEmpty()) {
+            throw new BusinessException("Cannot rate effort of an exercise without sets");
+        }
+
+        se.setPerceivedEffort(request.effort());
+        sessionExerciseRepository.save(se);
+
+        return SessionResponse.from(session);
+    }
+
+    /**
      * "Deixar pra depois": move o exercício pro fim da sessão (maior orderIndex + 1),
      * sem mudar o status — continua PENDING/IN_PROGRESS e as séries já feitas são mantidas.
      * Rejeita se não houver nenhum outro exercício pendente (não tem "depois" pra onde empurrar).

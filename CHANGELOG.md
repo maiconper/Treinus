@@ -1,5 +1,33 @@
 # Changelog — Treinus
 
+## [2026-12-02] — Feature: percepção de esforço por exercício
+
+### Decisões (alinhadas com o usuário)
+
+- **Por exercício** (não por série), escala de **5 pontos**: Muito leve / Leve / Ideal / Pesado / Máximo (1–5).
+- **Inline e opcional**: chips dentro do card "Exercício concluído!" da execução — sem modal, não bloqueia o fluxo. Tocar no chip selecionado limpa a avaliação.
+- **Uso por enquanto: registrar + mostrar** (pós-treino e detalhe da sessão). Sugestão de carga com base no esforço fica para depois.
+
+### Backend
+
+- `V23__session_exercise_perceived_effort.sql`: coluna `session_exercises.perceived_effort INTEGER` com CHECK 1–5, nullable. (`INTEGER`, não `SMALLINT`: o `ddl-auto: validate` exige casar com `Integer` — mesmo motivo da V7.)
+- `SessionExercise.perceivedEffort` + `SessionExerciseResponse.perceivedEffort` (vem também no `SessionSummaryResponse` do finish).
+- `PUT /api/v1/sessions/{id}/exercises/{sessionExerciseId}/effort` com `{ "effort": 1..5 | null }` (`PerceivedEffortRequest`, `@Min/@Max` → 400). `SessionService.setPerceivedEffort()` exige sessão ativa e rejeita (422) exercício pulado ou sem séries.
+
+### Frontend
+
+- `core/utils/perceived-effort.ts`: `EFFORT_OPTIONS` e `effortLabel()` compartilhados.
+- `session.service.ts`: `setPerceivedEffort()`.
+- `active-session.page`: getter `canRateEffort` + `rateEffort()` com atualização otimista (reverte e mostra toast se falhar); chips com `role="radio"`/`aria-checked`.
+- `post-workout.page`: "4 séries · Pesado" na lista de exercícios.
+- `session-detail.page`: linha "Esforço percebido: Pesado" no card do exercício.
+
+### Testado ao vivo
+
+API (sem séries → 422; 1–5 → 200; 0/6 → 400; null limpa; pulado → 422; após finalizar → 422; valor presente no summary e no GET da sessão) e UI via Playwright (chips, seleção/limpeza persistindo na API, chips ausentes em exercício sem séries, exibição no pós-treino e no detalhe).
+
+---
+
 ## [2026-12-02] — Feature: "Deixar pra depois" no diálogo de pular exercício
 
 ### Problema

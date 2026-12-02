@@ -156,6 +156,23 @@ ion-toolbar { --color: var(--text1); }
     padding: 4px 12px;
     ion-icon { font-size: 12px; }
   }
+
+  .effort { width: 100%; margin-top: 16px; }
+  .effort-q {
+    font-size: 13px; font-weight: 700; color: var(--text1); margin: 0 0 8px;
+    .effort-opt { font-weight: 400; color: var(--text3); }
+  }
+  .effort-chips {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  }
+  .effort-chip {
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text2); border-radius: 99px; padding: 6px 12px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    &.selected {
+      background: var(--volt); border-color: var(--volt); color: var(--on-volt);
+    }
+  }
 }
 
 .ex-nav {

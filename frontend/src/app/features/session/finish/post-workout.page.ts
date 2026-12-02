@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { SessionSummary } from '../../../core/models';
+import { effortLabel } from '../../../core/utils/perceived-effort';
 
 interface PersonalRecordEntry {
   exerciseName: string;
@@ -15,6 +16,7 @@ interface PersonalRecordEntry {
   standalone: false,
 })
 export class PostWorkoutPage implements OnInit {
+  readonly effortLabel = effortLabel;
   summary: SessionSummary | null = null;
 
   constructor(private router: Router) {}

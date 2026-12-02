@@ -65,7 +65,10 @@
     <div class="ex-row" *ngFor="let ex of summary.exercises">
       <div class="ex-dot" [style.background]="ex.status === 'SKIPPED' ? 'var(--text3)' : 'var(--ice)'"></div>
       <p class="ex-name">{{ ex.exerciseName }}</p>
-      <p class="ex-detail" *ngIf="ex.status !== 'SKIPPED'">{{ ex.sets.length }} séries</p>
+      <p class="ex-detail" *ngIf="ex.status !== 'SKIPPED'">
+        {{ ex.sets.length }} séries
+        @if (effortLabel(ex.perceivedEffort); as effort) { · <span class="ex-effort">{{ effort }}</span> }
+      </p>
       <span class="skipped-tag" *ngIf="ex.status === 'SKIPPED'">Pulado</span>
     </div>
 

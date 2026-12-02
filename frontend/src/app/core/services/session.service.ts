@@ -54,6 +54,13 @@ export class SessionService {
     );
   }
 
+  /** Percepção de esforço do exercício (1–5); `null` limpa. */
+  setPerceivedEffort(sessionId: string, exerciseId: string, effort: number | null): Observable<Session> {
+    return this.http.put<Session>(`${this.url}/${sessionId}/exercises/${exerciseId}/effort`, { effort }).pipe(
+      tap(s => this._active.next(s))
+    );
+  }
+
   /** Move o exercício pro fim da sessão, mantendo-o pendente ("deixar pra depois"). */
   postponeExercise(sessionId: string, exerciseId: string): Observable<Session> {
     return this.http.post<Session>(`${this.url}/${sessionId}/exercises/${exerciseId}/postpone`, {}).pipe(

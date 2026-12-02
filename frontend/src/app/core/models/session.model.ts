@@ -17,6 +17,8 @@ export interface SessionExercise {
   orderIndex: number;
   status: SessionExerciseStatus;
   skipReason?: string;
+  /** Percepção de esforço 1–5 (muito leve … máximo); null se não avaliado. */
+  perceivedEffort?: number | null;
   plannedSets?: number;
   plannedRepsMin?: number;
   plannedRepsMax?: number;

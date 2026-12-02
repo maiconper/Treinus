@@ -58,6 +58,10 @@
             <p class="skip-reason">{{ ex.skipReason }}</p>
           }
 
+          @if (ex.status !== 'SKIPPED' && effortLabel(ex.perceivedEffort); as effort) {
+            <p class="ex-effort">Esforço percebido: <strong>{{ effort }}</strong></p>
+          }
+
           @if (ex.status !== 'SKIPPED' && ex.sets.length > 0) {
             <div class="sets-table">
               <div class="set-row header-row">

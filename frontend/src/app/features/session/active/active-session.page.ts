@@ -5,6 +5,7 @@ import { SessionService } from '../../../core/services/session.service';
 import { ExerciseService } from '../../../core/services/exercise.service';
 import { Session, SessionExercise, Exercise } from '../../../core/models';
 import { interval, Subscription } from 'rxjs';
+import { EFFORT_OPTIONS } from '../../../core/utils/perceived-effort';
 
 @Component({
   selector: 'app-active-session',
@@ -18,6 +19,8 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
   reps = 10;
   weight = 0;
   savingSet = false;
+  savingEffort = false;
+  readonly effortOptions = EFFORT_OPTIONS;
   restSeconds = 0;
   restRunning = false;
   private restTimer?: Subscription;
@@ -187,6 +190,39 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
           await t.present();
         },
       });
+  }
+
+  /** Percepção de esforço só faz sentido para exercício feito (com séries), não pulado. */
+  get canRateEffort(): boolean {
+    const ex = this.currentExercise;
+    return !!ex && ex.status !== 'SKIPPED' && ex.sets.length > 0;
+  }
+
+  /** Toque no chip já selecionado limpa a avaliação. */
+  rateEffort(value: number) {
+    const ex = this.currentExercise;
+    if (!this.session || !ex || this.savingEffort) return;
+    const effort = ex.perceivedEffort === value ? null : value;
+    const previous = ex.perceivedEffort ?? null;
+    ex.perceivedEffort = effort; // otimista: o chip responde na hora
+    this.savingEffort = true;
+    this.sessionService.setPerceivedEffort(this.session.id, ex.id, effort).subscribe({
+      next: (s) => {
+        this.savingEffort = false;
+        this.session = s;
+      },
+      error: async () => {
+        this.savingEffort = false;
+        ex.perceivedEffort = previous;
+        const t = await this.toastCtrl.create({
+          message: 'Não foi possível salvar a percepção de esforço. Tente novamente.',
+          duration: 3000,
+          position: 'top',
+          color: 'danger',
+        });
+        await t.present();
+      },
+    });
   }
 
   /** Há outro exercício ainda não feito além do atual? (senão, não existe "depois"). */

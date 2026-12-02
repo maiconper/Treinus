@@ -3,6 +3,7 @@ import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SessionService } from '../../core/services/session.service';
 import { Session } from '../../core/models';
+import { effortLabel } from '../../core/utils/perceived-effort';
 
 @Component({
   selector: 'app-session-detail',
@@ -11,6 +12,7 @@ import { Session } from '../../core/models';
   standalone: false,
 })
 export class SessionDetailPage implements OnInit {
+  readonly effortLabel = effortLabel;
   session: Session | null = null;
   loading = true;
 

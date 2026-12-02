@@ -44,6 +44,10 @@ public class SessionExercise {
     @Column(name = "skip_reason", columnDefinition = "TEXT")
     private String skipReason;
 
+    /** Percepção de esforço (1 = muito leve … 5 = máximo). Opcional. */
+    @Column(name = "perceived_effort")
+    private Integer perceivedEffort;
+
     @OneToMany(mappedBy = "sessionExercise", cascade = CascadeType.ALL, orphanRemoval = true,
                fetch = FetchType.LAZY)
     @OrderBy("setNumber ASC")
