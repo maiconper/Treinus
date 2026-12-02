@@ -50,18 +50,6 @@ Pendências conhecidas que precisam de ação futura. Diferente do `CHANGELOG.md
 - Assets: SVG/ilustração pra cada moldura (mesma linha visual do app, traço 2px + Volt/Gelo) — precisa de design, não só código.
 - Onde fica guardado "qual moldura está ativa" — é sempre a mais alta desbloqueada (automático pelo nível) ou o usuário pode escolher entre as já desbloqueadas (aí precisa de campo novo tipo `selectedFrameId` no perfil)?
 
-## Feature: opção "deixar pra depois" no diálogo de pular exercício
-
-**Problema:** hoje `skipExercise()` (`active-session.page.ts:156-181`) abre um `AlertController` só com campo de motivo (texto livre opcional) e um botão "Pular", que chama `SessionService.skipExercise()` (`SessionService.java:274-290`) — isso marca o `SessionExercise` como `SKIPPED` **permanentemente** (`SessionExerciseStatus`: `PENDING/IN_PROGRESS/COMPLETED/SKIPPED`) e segue pro próximo. Não existe conceito de "adiar" — só pular de vez.
-
-**Desejado:** no mesmo diálogo, além de "Pular" (definitivo, com motivo), adicionar opção "Deixar pra depois" (ex.: aparelho ocupado) — o exercício sai da posição atual mas volta a aparecer mais adiante na mesma sessão, em vez de ficar marcado como pulado.
-
-**A decidir:**
-- Implementação: reordenar (mover o `orderIndex` desse `SessionExercise` pro fim da lista, mantendo status `PENDING`) vs. criar um novo status (`POSTPONED`) tratado como "pular por ora, mas reaparece depois" — reordenar parece mais simples já que `orderIndex` já existe e já controla a sequência (`TrainingSession.exercises`, `@OrderBy("orderIndex ASC")`).
-- O que acontece se o exercício adiado for adiado de novo e virar o último da lista — evitar loop (adiar pro fim indefinidamente sem nunca fazer) ou deixar explícito que na última vez não tem mais "depois" pra empurrar.
-- Se adiar reseta o descanso/timer atual (`startRest`) do próximo exercício ou segue normalmente.
-- Precisa de endpoint novo no backend (`POST /sessions/{id}/exercises/{exerciseId}/postpone`?) ou dá pra reaproveitar `skipExercise` com um flag (`postpone: boolean`) na mesma request.
-
 ## Melhoria: catálogo de exercícios e treinos precisa estar mais completo
 
 **Pedido (amplo, a refinar):** trabalhar melhor o catálogo de exercícios e os treinos prontos (presets) — está incompleto.

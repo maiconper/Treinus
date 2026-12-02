@@ -54,6 +54,13 @@ export class SessionService {
     );
   }
 
+  /** Move o exercício pro fim da sessão, mantendo-o pendente ("deixar pra depois"). */
+  postponeExercise(sessionId: string, exerciseId: string): Observable<Session> {
+    return this.http.post<Session>(`${this.url}/${sessionId}/exercises/${exerciseId}/postpone`, {}).pipe(
+      tap(s => this._active.next(s))
+    );
+  }
+
   finishSession(id: string): Observable<SessionSummary> {
     return this.http.post<SessionSummary>(`${this.url}/${id}/finish`, {}).pipe(
       tap(() => this._active.next(null))

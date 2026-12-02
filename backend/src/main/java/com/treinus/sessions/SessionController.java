@@ -84,6 +84,15 @@ public class SessionController {
         return ResponseEntity.ok(sessionService.skipExercise(id, sessionExerciseId, request, user.getId()));
     }
 
+    @PostMapping("/{id}/exercises/{sessionExerciseId}/postpone")
+    @Operation(summary = "Deixar exercício pra depois (move pro fim da sessão)")
+    public ResponseEntity<SessionResponse> postponeExercise(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID id,
+            @PathVariable UUID sessionExerciseId) {
+        return ResponseEntity.ok(sessionService.postponeExercise(id, sessionExerciseId, user.getId()));
+    }
+
     @PostMapping("/{id}/finish")
     @Operation(summary = "Finalizar treino e obter resumo")
     public ResponseEntity<SessionSummaryResponse> finish(

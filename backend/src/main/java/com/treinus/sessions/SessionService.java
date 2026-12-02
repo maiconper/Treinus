@@ -290,6 +290,41 @@ public class SessionService {
                 .orElseThrow(() -> ResourceNotFoundException.of("TrainingSession", sessionId)));
     }
 
+    /**
+     * "Deixar pra depois": move o exercício pro fim da sessão (maior orderIndex + 1),
+     * sem mudar o status — continua PENDING/IN_PROGRESS e as séries já feitas são mantidas.
+     * Rejeita se não houver nenhum outro exercício pendente (não tem "depois" pra onde empurrar).
+     */
+    @Transactional
+    public SessionResponse postponeExercise(UUID sessionId, UUID sessionExerciseId, UUID userId) {
+        TrainingSession session = findActiveSession(sessionId, userId);
+        List<SessionExercise> exercises = session.getExercises();
+        SessionExercise se = exercises.stream()
+                .filter(e -> e.getId().equals(sessionExerciseId))
+                .findFirst()
+                .orElseThrow(() -> ResourceNotFoundException.of("SessionExercise", sessionExerciseId));
+
+        if (se.getStatus() == SessionExerciseStatus.SKIPPED
+                || se.getStatus() == SessionExerciseStatus.COMPLETED) {
+            throw new BusinessException("Only pending exercises can be postponed");
+        }
+        boolean hasOtherPending = exercises.stream()
+                .anyMatch(e -> e != se && (e.getStatus() == SessionExerciseStatus.PENDING
+                        || e.getStatus() == SessionExerciseStatus.IN_PROGRESS));
+        if (!hasOtherPending) {
+            throw new BusinessException("No other pending exercise to postpone to");
+        }
+
+        int maxIndex = exercises.stream().mapToInt(SessionExercise::getOrderIndex).max().orElse(0);
+        se.setOrderIndex(maxIndex + 1);
+        // @OrderBy só vale no carregamento: reordena a lista em memória pra resposta já vir na ordem nova.
+        exercises.remove(se);
+        exercises.add(se);
+        sessionExerciseRepository.save(se);
+
+        return SessionResponse.from(session);
+    }
+
     @Transactional
     public SessionSummaryResponse finish(UUID sessionId, UUID userId) {
         TrainingSession session = findActiveSession(sessionId, userId);

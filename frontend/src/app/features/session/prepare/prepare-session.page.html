@@ -63,7 +63,10 @@
             Adicionar aos meus treinos
           </button>
         }
-        <button class="btn-skip" (click)="startWorkout()" [disabled]="adopting">Começar treino</button>
+        <button class="btn-skip" (click)="startWorkout()" [disabled]="adopting || checking">
+          @if (checking) { <ion-spinner name="crescent"></ion-spinner> }
+          Começar treino
+        </button>
       } @else {
         <div class="countdown" [class.starting]="starting">
           <span class="countdown-num font-display">{{ starting ? '...' : secondsLeft }}</span>

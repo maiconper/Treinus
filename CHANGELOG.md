@@ -1,5 +1,46 @@
 # Changelog — Treinus
 
+## [2026-12-02] — Feature: "Deixar pra depois" no diálogo de pular exercício
+
+### Problema
+
+O único jeito de sair de um exercício sem fazê-lo era "Pular", que marca `SKIPPED` permanentemente. Caso comum (aparelho ocupado) pedia adiar, não desistir.
+
+### Decisões
+
+- **Reordenar, não status novo:** o exercício adiado recebe `orderIndex = max + 1` e continua `PENDING`/`IN_PROGRESS` — sem migration nem enum novo; `@OrderBy("orderIndex ASC")` já garante a ordem. `session_exercises.order_index` não tem UNIQUE, então não há colisão. Séries já registradas no exercício são mantidas (dá pra adiar no meio, ex. após 1 de 3 séries).
+- **Anti-loop:** só pode adiar se existir **outro** exercício pendente. Quando o adiado é o último que falta, a opção some do diálogo (frontend) e o backend rejeita com 422.
+- **Timer de descanso:** reseta, igual a qualquer troca de exercício (`goToExercise`).
+- **Endpoint próprio** em vez de flag no skip (semântica diferente, sem motivo).
+
+### Backend
+
+- `SessionService.postponeExercise()` + `POST /api/v1/sessions/{id}/exercises/{sessionExerciseId}/postpone`. Rejeita `SKIPPED`/`COMPLETED` e o caso "nenhum outro pendente" (`BusinessException` → 422). Reordena também a lista em memória da sessão, já que o `@OrderBy` só vale no carregamento — a resposta sai na ordem nova.
+
+### Frontend
+
+- `session.service.ts`: `postponeExercise()`.
+- `active-session.page.ts`: o diálogo de pular vira "Pular ou deixar pra depois?" com o botão extra "Deixar pra depois" (só quando `canPostpone`). Após adiar, vai pro próximo pendente (o seguinte "desliza" pro índice atual; se o adiado estava no fim, volta pro primeiro pendente) e mostra o toast "X vai voltar no fim do treino". Navegação de exercício extraída para `goToExercise(index)`, reaproveitada por `moveToNext()`.
+
+---
+
+## [2026-12-02] — Fix: iniciar treino com outro já em andamento falhava sem explicação (`prepare-session.page`)
+
+### Problema
+
+`SessionService.start()` (backend) rejeita com 422 ("You already have an active training session") quando o usuário já tem uma sessão `IN_PROGRESS` (ex.: esqueceu de finalizar, fechou o app no meio). A tela de preparação só descobria isso **depois** dos 5s de contagem e mostrava um toast genérico "Não foi possível iniciar o treino" — sem dizer o motivo nem dar saída. O usuário ficava preso sem saber que havia um treino aberto.
+
+### Fix (só frontend — reaproveita `GET /sessions/current` e `POST /sessions/{id}/abandon` já existentes)
+
+- `startWorkout()` agora consulta `getCurrent()` **antes** da contagem (botão "Começar treino" fica desabilitado com spinner enquanto checa). 404 → segue para a contagem normalmente.
+- Se existe sessão ativa, abre um alert "Treino em andamento" com o nome do treino, desde quando está aberto (hora se for hoje, data se for outro dia) e quantas séries já foram registradas, e três opções:
+  - **Retomar treino** → navega para `/session/{id}` da sessão existente.
+  - **Descartar e começar este** (destructive) → `abandonSession()` e então inicia a contagem do treino novo. A mensagem avisa que treino descartado não entra no histórico.
+  - **Cancelar**.
+- Fallback em `beginSession()`: se o `start` ainda assim retornar 422 (corrida — sessão iniciada em outra aba/dispositivo entre a checagem e o fim da contagem), busca a sessão ativa e abre o mesmo alert. Outros erros continuam no toast genérico.
+
+---
+
 ## [2026-08-04] — Melhoria: lista de recordes pessoais na tela pós-treino
 
 ### Problema

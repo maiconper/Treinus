@@ -189,15 +189,33 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
       });
   }
 
+  /** Há outro exercício ainda não feito além do atual? (senão, não existe "depois"). */
+  get canPostpone(): boolean {
+    const cur = this.currentExercise;
+    if (!this.session || !cur) return false;
+    return this.session.exercises.some((ex) => ex.id !== cur.id && this.isPending(ex));
+  }
+
+  private isPending(ex: SessionExercise): boolean {
+    return ex.status === 'PENDING' || ex.status === 'IN_PROGRESS';
+  }
+
   async skipExercise() {
     if (!this.session || !this.currentExercise) return;
+    const canPostpone = this.canPostpone;
     const a = await this.alert.create({
-      header: 'Pular exercício?',
+      header: canPostpone ? 'Pular ou deixar pra depois?' : 'Pular exercício?',
+      message: canPostpone
+        ? 'Aparelho ocupado? Deixe pra depois e o exercício volta no fim do treino.'
+        : undefined,
       inputs: [
-        { name: 'reason', type: 'text', placeholder: 'Motivo (opcional)' },
+        { name: 'reason', type: 'text', placeholder: 'Motivo do pulo (opcional)' },
       ],
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
+        ...(canPostpone
+          ? [{ text: 'Deixar pra depois', handler: () => { this.postponeExercise(); } }]
+          : []),
         {
           text: 'Pular',
           handler: (data) => {
@@ -216,6 +234,38 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
     await a.present();
   }
 
+  private postponeExercise() {
+    if (!this.session || !this.currentExercise) return;
+    const postponed = this.currentExercise;
+    this.sessionService.postponeExercise(this.session.id, postponed.id).subscribe({
+      next: async (s) => {
+        this.session = s;
+        // O próximo exercício "desliza" pro índice atual. Se o adiado estava no fim da
+        // lista, cai no primeiro pendente a partir do começo.
+        const list = s.exercises;
+        const from = Math.min(this.currentExerciseIndex, list.length - 1);
+        let target = list.findIndex((ex, i) => i >= from && ex.id !== postponed.id && this.isPending(ex));
+        if (target < 0) target = list.findIndex((ex) => ex.id !== postponed.id && this.isPending(ex));
+        this.goToExercise(target >= 0 ? target : from);
+        const t = await this.toastCtrl.create({
+          message: `${postponed.exerciseName} vai voltar no fim do treino.`,
+          duration: 2500,
+          position: 'top',
+        });
+        await t.present();
+      },
+      error: async () => {
+        const t = await this.toastCtrl.create({
+          message: 'Não foi possível deixar o exercício pra depois. Tente novamente.',
+          duration: 3000,
+          position: 'top',
+          color: 'danger',
+        });
+        await t.present();
+      },
+    });
+  }
+
   nextExercise() {
     if (!this.session || !this.currentExercise) return;
     const ex = this.currentExercise;
@@ -232,13 +282,17 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
   private moveToNext() {
     if (!this.session) return;
     if (this.currentExerciseIndex < this.session.exercises.length - 1) {
-      this.currentExerciseIndex++;
-      this.restTimer?.unsubscribe();
-      this.restRunning = false;
-      this.restSeconds = 0;
-      this.infoExpanded = false;
-      this.resetInputsForCurrentExercise();
+      this.goToExercise(this.currentExerciseIndex + 1);
     }
+  }
+
+  private goToExercise(index: number) {
+    this.currentExerciseIndex = index;
+    this.restTimer?.unsubscribe();
+    this.restRunning = false;
+    this.restSeconds = 0;
+    this.infoExpanded = false;
+    this.resetInputsForCurrentExercise();
   }
 
   async completeExercise() {
