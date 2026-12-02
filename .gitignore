@@ -44,7 +44,7 @@ dist/
 out/
 
 # Resources
-resources/
+/resources/
 
 # Documentation (non-code)
 docs/claude-outputs/
