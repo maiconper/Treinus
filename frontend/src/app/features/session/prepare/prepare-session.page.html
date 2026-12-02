@@ -8,13 +8,20 @@
     <div class="toolbar-center">
       <p class="toolbar-title">Prepare-se</p>
     </div>
+    <ion-buttons slot="end">
+      @if (workout && !workout.preset && !countdownStarted) {
+        <ion-button (click)="editWorkout()" fill="clear" aria-label="Editar treino">
+          <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+        </ion-button>
+      }
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
 <ion-content class="prepare-content">
   @if (!loading && workout) {
     <div class="content-inner">
-      <p class="wk-meta">SEU TREINO</p>
+      <p class="wk-meta">{{ workout.preset ? 'CATÁLOGO TREINUS' : 'SEU TREINO' }}</p>
       <p class="wk-title font-display">{{ workout.name }}</p>
 
       <div class="wk-stats">
@@ -50,7 +57,13 @@
   <ion-footer class="prepare-footer">
     <div class="footer-inner">
       @if (!countdownStarted) {
-        <button class="btn-skip" (click)="startWorkout()">Começar treino</button>
+        @if (workout.preset) {
+          <button class="btn-adopt" (click)="adoptPreset()" [disabled]="adopting">
+            @if (adopting) { <ion-spinner name="crescent"></ion-spinner> }
+            Adicionar aos meus treinos
+          </button>
+        }
+        <button class="btn-skip" (click)="startWorkout()" [disabled]="adopting">Começar treino</button>
       } @else {
         <div class="countdown" [class.starting]="starting">
           <span class="countdown-num font-display">{{ starting ? '...' : secondsLeft }}</span>

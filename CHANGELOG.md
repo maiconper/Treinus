@@ -1,5 +1,70 @@
 # Changelog — Treinus
 
+## [2026-08-04] — Melhoria: lista de recordes pessoais na tela pós-treino
+
+### Problema
+
+A tela pós-treino (`post-workout.page`) só mostrava a contagem — "🎉 N novo(s) recorde(s) pessoal(is)!" — sem dizer quais exercícios/cargas foram recordes.
+
+### Fix (puramente frontend — dado já vinha na resposta)
+
+- `PostWorkoutPage`: novo getter `personalRecords` — percorre `summary.exercises[].sets[]` filtrando `personalRecord === true`, retornando `{ exerciseName, weightKg, reps }` por série recorde (uma sessão pode ter mais de um PR no mesmo exercício, ex. progressão de carga entre séries).
+- Template: nova seção "Novos recordes" entre o banner de XP e a lista de exercícios, só quando `personalRecords.length > 0`. Cada linha reaproveita o mesmo layout/classes `.pr-item`/`.pr-info`/`.pr-name`/`.pr-meta`/`.pr-weight` já usado no card de PRs da aba Progresso (`progress.page.html`/`.scss`) — trofeu + peso em `var(--volt)`, nome do exercício + reps como meta.
+- Banner de XP (contagem "🎉 N novo(s) recorde(s)...") mantido como está — a lista nova é um complemento, não substituição, conforme pedido no TODO ("não só o número").
+
+### Testado ao vivo
+
+Fluxo completo via Playwright: usuário novo (sem histórico, então qualquer série vira PR automaticamente — `SessionService.recordSet`: `isPR = peso > recorde anterior, ou true se não existe recorde`) → builder → prepare → sessão ativa → registrar 1 série → finalizar treino → tela pós-treino mostra "🎉 1 novo recorde pessoal!" no banner **e** a seção "Novos recordes" listando "Elevação lateral · 10 reps · 🏆 12.5 kg" corretamente.
+
+---
+
+## [2026-08-04] — Fix: "treino de hoje"/"% concluído" sempre resolviam pra Semana 1 do programa ativo (`home.page`)
+
+### Causa raiz
+
+Quatro getters de `home.page.ts` — `todayWorkout`, `isTodayRestDay`, `todayProgramDay` e `tomorrowWorkout` — percorriam `activeProgram.weeks` **na ordem de índice**, retornando o primeiro `ProgramDay` cujo `dayOfWeek` batesse com o dia procurado. Como toda semana de um programa tem as mesmas 7 entradas de `dayOfWeek` (1–7), isso sempre resolvia pra **Semana 1**, nunca pra semana real calculada em `todayProgramWeek` (que já existia e já estava correta). `getDayStatus()` (usado na faixa "Sua semana") tinha o mesmo problema de forma mais direta: usava `activeProgram.weeks[0]` hardcoded.
+
+**Efeito em cascata, além do "% concluído" travado:** `startWorkout()` registrava toda sessão contra um `ProgramDay` da Semana 1 (fazendo `completedDaysMap()` no backend nunca crescer além do tamanho da Semana 1); e pior — `assignWorkoutToRestDay()`/`applySubstitution()`/`confirmRemoveWorkout()` combinavam um `weekId` correto (de `todayProgramWeek`) com um `dayId` errado (da Semana 1), o que faria o backend (`findByIdAndProgramWeekId`) rejeitar a operação sempre que o usuário estivesse além da Semana 1 — editar/substituir/remover "o treino de hoje" silenciosamente falhava ou afetava o dia errado.
+
+### Fix (`home.page.ts`)
+
+- Novo helper privado `programWeekForDate(date)` — generaliza o cálculo que já existia só pra hoje (`todayProgramWeek`) pra qualquer data.
+- `todayProgramWeek` agora só chama `programWeekForDate(this.today)`.
+- `todayWorkout`, `isTodayRestDay`, `todayProgramDay`: passaram a buscar em `this.todayProgramWeek?.days` em vez de iterar `activeProgram.weeks` do zero.
+- `tomorrowWorkout`: passou a resolver a semana de amanhã via `programWeekForDate(tomorrowDate)` — importante porque amanhã pode cair na mesma semana do programa que hoje ou na seguinte, dependendo de em que ponto do bloco de 7 dias o programa está (blocos de semana do programa são baseados em `startedAt`, não alinhados a segunda-feira).
+- `getDayStatus()`: trocado `activeProgram.weeks[0]` por `programWeekForDate(dateForWeekKey(key))` — novo helper `dateForWeekKey()` resolve a data real de um dia futuro dentro da semana calendário exibida na faixa "Sua semana", reaproveitando o array `weekOrder` que antes só existia dentro de `isFutureDay()`.
+
+### Validado manualmente
+
+Usuário de teste com programa de 3 semanas montado via SQL direto (`started_at` 15 dias atrás → hoje cai na Semana 3): Semana 1 tinha o dia de hoje configurado como treino "Push"; Semana 3 tinha o mesmo dia configurado como descanso.
+- **Antes do fix** (comportamento inferido do código antigo, não testado ao vivo pra não gastar tempo comprovando o bug): mostraria "Push" (Semana 1).
+- **Depois do fix:** home mostra corretamente "Dia de descanso · Semana 3".
+- Testado também `assignWorkoutToRestDay()` (botão ⋮ → "Adicionar treino ao programa" → escolher treino): atualizou corretamente o `ProgramDay` da **Semana 3** no banco (`UPDATE` aplicado só na linha week_number=3; a linha week_number=1 ficou intacta) — confirma que o mismatch weekId/dayId das sessões anteriores está corrigido.
+
+---
+
+## [2026-08-04] — Fix: dias de descanso programados não quebram mais o streak
+
+### Problema
+
+O streak ("dias seguidos") era calculado em `SessionService.updateUserProgress()` só olhando se havia uma sessão **concluída no dia anterior** (`lastWorkout.equals(today.minusDays(1))`). Um dia de descanso planejado no programa ativo (`ProgramDay.restDay = true`) não gera sessão — então seguir o programa à risca (treino, treino, descanso, treino...) zerava o streak no dia seguinte ao descanso, mesmo sem nenhum treino perdido de verdade.
+
+### Fix (`SessionService.java`)
+
+- Nova regra: além do caso "treinou ontem", o streak também **continua** (incrementa, não reseta) se todo dia entre o último treino e hoje foi um dia de descanso **programado no programa ativo atual** — método privado `onlyRestDaysBetween(userId, from, to)`.
+- Pra cada dia do intervalo, resolve o `ProgramWeek`/`ProgramDay` correspondente pela mesma matemática já usada no frontend (`home.page.ts todayProgramWeek`): `weekNumber = diasDesdeInicioDoPrograma / 7 + 1`, `dayOfWeek = date.getDayOfWeek().getValue()` (1=Segunda..7=Domingo — `java.time.DayOfWeek` já bate com a convenção do `ProgramDay`, sem precisar do hack de conversão que o frontend faz pra `Date.getDay()` JS). Consulta via `ProgramDayRepository.findActiveProgramDay(userId, weekNumber, dayOfWeek)` (novo método, `@Query` com JOIN `ProgramDay → ProgramWeek → Program`, filtrando `status = 'ACTIVE'`).
+- Se **qualquer** dia do intervalo não tiver programa ativo cobrindo aquela data, não for encontrado como `ProgramDay`, ou não estiver marcado `restDay = true`, o streak reseta pra 1 — igual ao comportamento antigo. Ou seja: só dias de descanso **explicitamente programados no programa atualmente ativo** protegem o streak; dias de descanso "informais" (fora de qualquer programa) ou trocar de programa no meio do intervalo não são cobertos por este fix (limitação assumida, não fazia parte do pedido).
+- `ProgramRepository` injetado em `SessionService` (antes só usava `ProgramDayRepository`).
+
+### Validado manualmente (backend reiniciado fora do debugger da IDE pra permitir teste ao vivo, depois encerrado)
+
+Três cenários testados via API + SQL direto no banco local (usuários descartáveis, removidos ao final):
+1. Streak=5, último treino há 2 dias, dia intermediário marcado `restDay=true` no programa ativo → treino hoje = **streak vira 6** (continua).
+2. Mesmo gap de 2 dias, **sem** programa ativo → streak reseta pra **1** (comportamento antigo preservado).
+3. Mesmo gap, programa ativo mas o dia intermediário é dia de **treino** (não descanso) → streak reseta pra **1** (perder um dia de treino de verdade ainda quebra a sequência).
+
+---
+
 ## [2026-08-04] — Ajuste: link "Ver histórico" da home fica sempre visível
 
 O link "Ver histórico" (feature `[2026-07-29]` abaixo) tinha sido colocado dentro da seção "Concluídos hoje" — só aparecia depois que a pessoa terminava algum treino no dia. Usuário pediu pra ficar disponível sempre.

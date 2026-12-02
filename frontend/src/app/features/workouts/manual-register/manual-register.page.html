@@ -24,7 +24,19 @@
         (ngModelChange)="onWorkoutNameChange()"
         placeholder="Nome do treino"
       />
-      <p class="workout-date">{{ formattedDate }}</p>
+      <button type="button" class="workout-date date-picker" (click)="openDatePicker(dateInput)">
+        <ion-icon name="calendar-outline"></ion-icon>
+        <span>{{ formattedDate || 'Escolher data' }}</span>
+        <ion-icon name="chevron-down-outline" class="chev"></ion-icon>
+        <input
+          #dateInput
+          type="date"
+          tabindex="-1"
+          [max]="todayIso"
+          [ngModel]="date"
+          (ngModelChange)="onDateChange($event)"
+        />
+      </button>
       <p class="description">
         Você fez esse treino mas não registrou pelo aplicativo.
         Registre agora para manter seu histórico atualizado.
@@ -46,7 +58,19 @@
         (ngModelChange)="onWorkoutNameChange()"
         placeholder="Nome do treino"
       />
-      <p class="workout-date">{{ formattedDate }}</p>
+      <button type="button" class="workout-date date-picker" (click)="openDatePicker(dateInput2)">
+        <ion-icon name="calendar-outline"></ion-icon>
+        <span>{{ formattedDate || 'Escolher data' }}</span>
+        <ion-icon name="chevron-down-outline" class="chev"></ion-icon>
+        <input
+          #dateInput2
+          type="date"
+          tabindex="-1"
+          [max]="todayIso"
+          [ngModel]="date"
+          (ngModelChange)="onDateChange($event)"
+        />
+      </button>
 
       @for (ex of exercises; track ex.exerciseId; let i = $index) {
         <div class="exercise-card">

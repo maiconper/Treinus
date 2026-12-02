@@ -1,0 +1,44 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()" aria-label="Voltar">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Relatório</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else if (!recoveryCase) {
+    <p class="empty-line">Acompanhamento não encontrado.</p>
+  } @else {
+    <div class="inner">
+      <p class="sub-line">
+        Resumo para levar à consulta: dor, medidas, marcos, adesão ao plano em casa e todas as sessões.
+      </p>
+      <div class="report-paper">
+        <iframe #frame title="Pré-visualização do relatório" sandbox="allow-same-origin allow-modals"></iframe>
+      </div>
+    </div>
+  }
+</ion-content>
+
+@if (!loading && recoveryCase) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner report-actions">
+      @if (canPrint) {
+        <button class="btn-primary" (click)="print()">
+          <ion-icon name="download-outline"></ion-icon>
+          Salvar PDF / imprimir
+        </button>
+      }
+      <button [class]="canPrint ? 'btn-secondary-wide' : 'btn-primary'" (click)="share()">
+        <ion-icon name="share-outline"></ion-icon>
+        Compartilhar resumo em texto
+      </button>
+    </div>
+  </ion-footer>
+}

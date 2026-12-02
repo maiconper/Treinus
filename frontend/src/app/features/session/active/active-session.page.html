@@ -93,20 +93,26 @@
       <!-- Weight stepper -->
       <div class="stepper-row">
         <button class="stepper-btn dark" (click)="decWeight()">−</button>
-        <div class="stepper-val">
-          <div class="font-display">{{ weight }}</div>
+        <label class="stepper-val">
+          <input class="stepper-input font-display" type="number" inputmode="decimal"
+                 min="0" max="999" step="0.5" aria-label="Carga em kg"
+                 [ngModel]="weight" (ngModelChange)="setWeight($event)"
+                 (focus)="selectAll($event)" />
           <span>KG</span>
-        </div>
-        <button class="stepper-btn volt" (click)="weight = weight + 2.5">+</button>
+        </label>
+        <button class="stepper-btn volt" (click)="incWeight()">+</button>
       </div>
 
       <!-- Reps stepper -->
       <div class="stepper-row">
         <button class="stepper-btn dark" (click)="decReps()">−</button>
-        <div class="stepper-val">
-          <div class="font-display">{{ reps }}</div>
+        <label class="stepper-val">
+          <input class="stepper-input font-display" type="number" inputmode="numeric"
+                 min="1" max="999" step="1" aria-label="Repetições"
+                 [ngModel]="reps" (ngModelChange)="setReps($event)"
+                 (focus)="selectAll($event)" />
           <span>REPS</span>
-        </div>
+        </label>
         <button class="stepper-btn volt" (click)="reps = reps + 1">+</button>
       </div>
 
@@ -126,8 +132,12 @@
       </div>
 
       <!-- Actions -->
-      <button class="btn-primary" (click)="logSet()">
-        <app-icon name="check" [size]="16" color="var(--on-volt)" [strokeWidth]="2.6"></app-icon>
+      <button class="btn-primary" (click)="logSet()" [disabled]="savingSet || !canLogSet">
+        @if (savingSet) {
+          <ion-spinner name="crescent"></ion-spinner>
+        } @else {
+          <app-icon name="check" [size]="16" color="var(--on-volt)" [strokeWidth]="2.6"></app-icon>
+        }
         Confirmar série
       </button>
       <div class="secondary-actions">

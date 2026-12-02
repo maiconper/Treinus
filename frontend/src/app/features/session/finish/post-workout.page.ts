@@ -2,6 +2,12 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { SessionSummary } from '../../../core/models';
 
+interface PersonalRecordEntry {
+  exerciseName: string;
+  weightKg: number;
+  reps: number;
+}
+
 @Component({
   selector: 'app-post-workout',
   templateUrl: './post-workout.page.html',
@@ -17,6 +23,20 @@ export class PostWorkoutPage implements OnInit {
     const nav = this.router.getCurrentNavigation();
     this.summary = nav?.extras?.state?.['summary'] ?? null;
     if (!this.summary) this.router.navigate(['/tabs/home']);
+  }
+
+  get personalRecords(): PersonalRecordEntry[] {
+    const summary = this.summary;
+    if (!summary) return [];
+    const records: PersonalRecordEntry[] = [];
+    for (const ex of summary.exercises) {
+      for (const s of ex.sets) {
+        if (s.personalRecord) {
+          records.push({ exerciseName: ex.exerciseName, weightKg: s.weightKg, reps: s.reps });
+        }
+      }
+    }
+    return records;
   }
 
   formatDuration(seconds: number): string {

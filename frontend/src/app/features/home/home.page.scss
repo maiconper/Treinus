@@ -30,6 +30,44 @@ ion-content.home-content { --background: var(--bg); }
   ion-icon.chevron { margin-left: auto; }
 }
 
+.link-history-row app-icon { display: flex; flex-shrink: 0; }
+
+.section-row {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+  .section-lbl { margin: 0; }
+}
+
+.section-link {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font-size: 11px; font-weight: 700; color: var(--volt);
+}
+
+.recovery-card {
+  background: var(--surface); border: 0.5px solid var(--border);
+  border-left: 3px solid var(--ice);
+  border-radius: var(--radius); padding: 13px 15px; margin-bottom: 13px; cursor: pointer;
+
+  .rc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .wc-meta { font-size: 9px; font-weight: 700; letter-spacing: 0.16em; color: var(--text2); text-transform: uppercase; margin-bottom: 4px; }
+  .rc-title { font-size: 18px; color: var(--text1); margin-bottom: 4px; }
+  .rc-info { font-size: 12px; color: var(--text2); margin-bottom: 10px; }
+
+  .rc-pain {
+    flex-shrink: 0; white-space: nowrap; font-size: 11px; font-weight: 700;
+    border-radius: 99px; padding: 3px 9px;
+    &.low  { background: var(--ice-bg);    color: var(--ice); }
+    &.mid  { background: var(--volt-bg);   color: var(--volt); }
+    &.high { background: var(--danger-bg); color: var(--danger); }
+  }
+
+  .rc-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--ice-bg); color: var(--ice); border: none;
+    border-radius: 99px; padding: 7px 13px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+}
+
 .session-banner {
   display: flex; align-items: center; gap: 10px;
   background: var(--surface2); border: 0.5px solid var(--border);

@@ -3,8 +3,11 @@ package com.treinus.sessions;
 import com.treinus.achievements.AchievementService;
 import com.treinus.exercises.Exercise;
 import com.treinus.exercises.ExerciseRepository;
+import com.treinus.programs.Program;
 import com.treinus.programs.ProgramDay;
 import com.treinus.programs.ProgramDayRepository;
+import com.treinus.programs.ProgramRepository;
+import com.treinus.programs.ProgramStatus;
 import com.treinus.sessions.dto.*;
 import com.treinus.shared.XpCalculator;
 import com.treinus.shared.exception.BusinessException;
@@ -24,13 +27,19 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
 public class SessionService {
+
+    private static final ZoneId ZONE = ZoneId.systemDefault();
 
     private final TrainingSessionRepository sessionRepository;
     private final SessionExerciseRepository sessionExerciseRepository;
@@ -38,6 +47,7 @@ public class SessionService {
     private final UserProfileRepository userProfileRepository;
     private final WorkoutRepository workoutRepository;
     private final ProgramDayRepository programDayRepository;
+    private final ProgramRepository programRepository;
     private final ExerciseRepository exerciseRepository;
     private final AchievementService achievementService;
 
@@ -47,6 +57,7 @@ public class SessionService {
             UserProfileRepository userProfileRepository,
             WorkoutRepository workoutRepository,
             ProgramDayRepository programDayRepository,
+            ProgramRepository programRepository,
             ExerciseRepository exerciseRepository,
             AchievementService achievementService) {
         this.sessionRepository = sessionRepository;
@@ -55,6 +66,7 @@ public class SessionService {
         this.userProfileRepository = userProfileRepository;
         this.workoutRepository = workoutRepository;
         this.programDayRepository = programDayRepository;
+        this.programRepository = programRepository;
         this.exerciseRepository = exerciseRepository;
         this.achievementService = achievementService;
     }
@@ -171,28 +183,23 @@ public class SessionService {
                 se.setExercise(exercise);
                 se.setOrderIndex(exIndex++);
                 se.setStatus(SessionExerciseStatus.COMPLETED);
+                session.getExercises().add(se);
 
                 if (!entry.sets().isEmpty()) {
                     int setNumber = 1;
                     for (ManualSetEntry setEntry : entry.sets()) {
-                        boolean isPR = sessionExerciseRepository
-                                .findPersonalRecord(exercise.getId(), userId)
-                                .map(pr -> setEntry.weightKg().compareTo(pr) > 0)
-                                .orElse(true);
-
                         SessionSet set = new SessionSet();
                         set.setSessionExercise(se);
                         set.setSetNumber(setNumber++);
                         set.setReps(setEntry.reps());
                         set.setWeightKg(setEntry.weightKg());
-                        set.setPersonalRecord(isPR);
+                        markPersonalRecordIfBeaten(set, exercise.getId(), session, userId);
                         se.getSets().add(set);
 
                         totalVolume = totalVolume.add(
                                 setEntry.weightKg().multiply(BigDecimal.valueOf(setEntry.reps())));
                     }
                 }
-                session.getExercises().add(se);
             }
         }
 
@@ -229,18 +236,12 @@ public class SessionService {
 
         int nextSetNumber = se.getSets().size() + 1;
 
-        // Check for personal record
-        boolean isPR = sessionExerciseRepository
-                .findPersonalRecord(se.getExercise().getId(), userId)
-                .map(pr -> request.weightKg().compareTo(pr) > 0)
-                .orElse(true);
-
         SessionSet set = new SessionSet();
         set.setSessionExercise(se);
         set.setSetNumber(nextSetNumber);
         set.setReps(request.reps());
         set.setWeightKg(request.weightKg());
-        set.setPersonalRecord(isPR);
+        markPersonalRecordIfBeaten(set, se.getExercise().getId(), se.getSession(), userId);
 
         se.getSets().add(set);
         se.setStatus(SessionExerciseStatus.IN_PROGRESS);
@@ -369,19 +370,108 @@ public class SessionService {
 
     private void updateUserProgress(UUID userId, int xpEarned) {
         userProfileRepository.findByUserId(userId).ifPresent(profile -> {
-            LocalDate today = LocalDate.now();
-            LocalDate lastWorkout = profile.getLastWorkoutDate();
+            // A sequência é derivada das datas das sessões concluídas (fonte da verdade), e não de
+            // LocalDate.now(): um treino registrado com data retroativa (RF09) entra na sequência no
+            // dia em que foi feito, inclusive preenchendo um "buraco" no meio dela.
+            List<LocalDate> trainingDays = sessionRepository
+                    .findByUserIdAndStatusOrderByFinishedAtAsc(userId, SessionStatus.COMPLETED).stream()
+                    .map(ts -> LocalDate.ofInstant(
+                            ts.getFinishedAt() != null ? ts.getFinishedAt() : ts.getStartedAt(), ZONE))
+                    .distinct()
+                    .sorted(Comparator.reverseOrder())
+                    .toList();
 
-            if (lastWorkout == null || lastWorkout.isBefore(today.minusDays(1))) {
-                profile.setStreak(1);
-            } else if (lastWorkout.equals(today.minusDays(1))) {
-                profile.setStreak(profile.getStreak() + 1);
+            if (!trainingDays.isEmpty()) {
+                profile.setStreak(computeStreak(userId, trainingDays));
+                profile.setLastWorkoutDate(trainingDays.get(0));
             }
-
-            profile.setLastWorkoutDate(today);
             profile.setXp(profile.getXp() + xpEarned);
             userProfileRepository.save(profile);
         });
+    }
+
+    /**
+     * Tamanho da sequência que termina no dia de treino mais recente. Dois dias de treino são
+     * consecutivos se forem dias seguidos ou se entre eles só houver dias de descanso do programa ativo.
+     *
+     * @param daysDesc dias distintos com treino, do mais recente para o mais antigo (não vazio)
+     */
+    private int computeStreak(UUID userId, List<LocalDate> daysDesc) {
+        int streak = 1;
+        for (int i = 1; i < daysDesc.size(); i++) {
+            LocalDate later = daysDesc.get(i - 1);
+            LocalDate earlier = daysDesc.get(i);
+            boolean consecutive = earlier.equals(later.minusDays(1))
+                    || onlyRestDaysBetween(userId, earlier, later);
+            if (!consecutive) break;
+            streak++;
+        }
+        return streak;
+    }
+
+    /**
+     * Marca a série como recorde pessoal se a carga superar o histórico (sessões concluídas) e
+     * também as séries já feitas do mesmo exercício nesta sessão. Só a série mais pesada de cada
+     * exercício por sessão fica marcada: quando uma nova a supera, a anterior perde a marca.
+     * Assim a contagem de recordes (e os +50 XP de cada) bate com a lista de recordes, que é por
+     * exercício. Cargas de 0 kg (peso corporal) não contam como recorde.
+     */
+    private void markPersonalRecordIfBeaten(SessionSet set, UUID exerciseId,
+                                            TrainingSession session, UUID userId) {
+        BigDecimal weight = set.getWeightKg();
+        if (weight == null || weight.signum() <= 0) {
+            set.setPersonalRecord(false);
+            return;
+        }
+
+        List<SessionSet> sameExerciseInSession = session.getExercises().stream()
+                .filter(other -> other.getExercise().getId().equals(exerciseId))
+                .flatMap(other -> other.getSets().stream())
+                .filter(other -> other != set)
+                .toList();
+
+        boolean beatsHistory = sessionExerciseRepository.findPersonalRecord(exerciseId, userId)
+                .map(best -> weight.compareTo(best) > 0)
+                .orElse(true);
+        boolean beatsSession = sameExerciseInSession.stream()
+                .map(SessionSet::getWeightKg)
+                .max(Comparator.naturalOrder())
+                .map(best -> weight.compareTo(best) > 0)
+                .orElse(true);
+        boolean isPR = beatsHistory && beatsSession;
+
+        set.setPersonalRecord(isPR);
+        if (isPR) {
+            sameExerciseInSession.forEach(other -> other.setPersonalRecord(false));
+        }
+    }
+
+    /**
+     * Checks whether every day strictly between {@code from} and {@code to} was a scheduled rest
+     * day in the user's currently active program — so a gap of missed calendar days doesn't break
+     * the streak if the user was simply following their planned rest days.
+     */
+    private boolean onlyRestDaysBetween(UUID userId, LocalDate from, LocalDate to) {
+        Optional<Program> activeProgram = programRepository.findByUserIdAndStatus(userId, ProgramStatus.ACTIVE);
+        if (activeProgram.isEmpty() || activeProgram.get().getStartedAt() == null) {
+            return false;
+        }
+        LocalDate programStart = activeProgram.get().getStartedAt().atZone(ZoneId.systemDefault()).toLocalDate();
+
+        for (LocalDate date = from.plusDays(1); date.isBefore(to); date = date.plusDays(1)) {
+            if (date.isBefore(programStart)) {
+                return false;
+            }
+            int weekNumber = (int) (ChronoUnit.DAYS.between(programStart, date) / 7) + 1;
+            int dayOfWeek = date.getDayOfWeek().getValue(); // 1=Monday..7=Sunday, matches ProgramDay convention
+            boolean isRestDay = programDayRepository.findActiveProgramDay(userId, weekNumber, dayOfWeek)
+                    .map(ProgramDay::isRestDay)
+                    .orElse(false);
+            if (!isRestDay) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private TrainingSession findActiveSession(UUID sessionId, UUID userId) {

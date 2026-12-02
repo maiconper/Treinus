@@ -3,7 +3,9 @@ import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SessionService } from '../../../core/services/session.service';
 import { WorkoutService } from '../../../core/services/workout.service';
+import { ToastController } from '@ionic/angular';
 import { Workout, WorkoutExercise } from '../../../core/models';
+import { estimateWorkoutMinutes } from '../../../core/utils/workout-duration';
 
 const COUNTDOWN_SECONDS = 5;
 
@@ -18,6 +20,7 @@ export class PrepareSessionPage implements OnInit, OnDestroy {
   loading = true;
   error = false;
   starting = false;
+  adopting = false;
   countdownStarted = false;
   secondsLeft = COUNTDOWN_SECONDS;
 
@@ -31,6 +34,7 @@ export class PrepareSessionPage implements OnInit, OnDestroy {
     private location: Location,
     private sessionService: SessionService,
     private workoutService: WorkoutService,
+    private toastCtrl: ToastController,
   ) {}
 
   ngOnInit() {
@@ -63,12 +67,43 @@ export class PrepareSessionPage implements OnInit, OnDestroy {
   }
 
   estimatedMinutes(w: Workout): number {
-    const secs = w.exercises.reduce((total, ex) => {
-      const rest = ex.restSeconds ?? 60;
-      return total + ex.plannedSets * (45 + rest);
-    }, 0);
-    const rounded = Math.round(secs / 60 / 5) * 5;
-    return rounded || 30;
+    return estimateWorkoutMinutes(w.exercises);
+  }
+
+  editWorkout() {
+    if (!this.workout || this.workout.preset) return;
+    this.router.navigate(['/tabs/workouts/builder', this.workout.id]);
+  }
+
+  /** Copia o preset para os treinos do usuário (RF05 / T2). */
+  adoptPreset() {
+    if (!this.workout?.preset || this.adopting) return;
+    this.adopting = true;
+    this.workoutService.adopt(this.workout.id).subscribe({
+      next: async (copy) => {
+        this.adopting = false;
+        this.workout = copy;
+        this.workoutId = copy.id;
+        this.router.navigate(['/session/prepare', copy.id], { replaceUrl: true });
+        const t = await this.toastCtrl.create({
+          message: `"${copy.name}" foi adicionado aos seus treinos.`,
+          duration: 2500,
+          position: 'top',
+          color: 'success',
+        });
+        await t.present();
+      },
+      error: async () => {
+        this.adopting = false;
+        const t = await this.toastCtrl.create({
+          message: 'Não foi possível adicionar o treino. Tente novamente.',
+          duration: 3000,
+          position: 'top',
+          color: 'danger',
+        });
+        await t.present();
+      },
+    });
   }
 
   formatReps(ex: WorkoutExercise): string {
@@ -95,8 +130,17 @@ export class PrepareSessionPage implements OnInit, OnDestroy {
       .start({ workoutId: this.workoutId, programDayId: this.programDayId })
       .subscribe({
         next: (session) => this.router.navigate(['/session', session.id], { replaceUrl: true }),
-        error: () => {
+        error: async () => {
           this.starting = false;
+          this.countdownStarted = false;
+          this.secondsLeft = COUNTDOWN_SECONDS;
+          const t = await this.toastCtrl.create({
+            message: 'Não foi possível iniciar o treino. Tente novamente.',
+            duration: 3000,
+            position: 'top',
+            color: 'danger',
+          });
+          await t.present();
         },
       });
   }

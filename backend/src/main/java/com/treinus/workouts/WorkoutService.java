@@ -9,6 +9,7 @@ import com.treinus.users.User;
 import com.treinus.users.UserRepository;
 import com.treinus.users.UserRole;
 import com.treinus.workouts.dto.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,7 +82,7 @@ public class WorkoutService {
     }
 
     public WorkoutResponse findById(UUID id, UUID userId) {
-        return WorkoutResponse.from(findWorkout(id, userId));
+        return WorkoutResponse.from(findReadableWorkout(id, userId));
     }
 
     @Transactional
@@ -101,7 +102,7 @@ public class WorkoutService {
 
     @Transactional
     public WorkoutResponse update(UUID id, CreateWorkoutRequest request, UUID userId) {
-        Workout workout = findWorkout(id, userId);
+        Workout workout = findOwnedWorkout(id, userId);
         workout.setName(request.name());
         workout.setDescription(request.description());
         return WorkoutResponse.from(workoutRepository.save(workout));
@@ -109,13 +110,13 @@ public class WorkoutService {
 
     @Transactional
     public void delete(UUID id, UUID userId) {
-        Workout workout = findWorkout(id, userId);
+        Workout workout = findOwnedWorkout(id, userId);
         workoutRepository.delete(workout);
     }
 
     @Transactional
     public WorkoutResponse addExercise(UUID workoutId, AddExerciseToWorkoutRequest request, UUID userId) {
-        Workout workout = findWorkout(workoutId, userId);
+        Workout workout = findOwnedWorkout(workoutId, userId);
         Exercise exercise = exerciseRepository.findById(request.exerciseId())
                 .orElseThrow(() -> ResourceNotFoundException.of("Exercise", request.exerciseId()));
 
@@ -139,7 +140,7 @@ public class WorkoutService {
     @Transactional
     public WorkoutResponse updateExercise(UUID workoutId, UUID workoutExerciseId,
                                           UpdateWorkoutExerciseRequest request, UUID userId) {
-        findWorkout(workoutId, userId);
+        findOwnedWorkout(workoutId, userId);
         WorkoutExercise we = workoutExerciseRepository.findByIdAndWorkoutId(workoutExerciseId, workoutId)
                 .orElseThrow(() -> ResourceNotFoundException.of("WorkoutExercise", workoutExerciseId));
 
@@ -157,7 +158,7 @@ public class WorkoutService {
 
     @Transactional
     public WorkoutResponse removeExercise(UUID workoutId, UUID workoutExerciseId, UUID userId) {
-        Workout workout = findWorkout(workoutId, userId);
+        Workout workout = findOwnedWorkout(workoutId, userId);
         WorkoutExercise we = workoutExerciseRepository.findByIdAndWorkoutId(workoutExerciseId, workoutId)
                 .orElseThrow(() -> ResourceNotFoundException.of("WorkoutExercise", workoutExerciseId));
 
@@ -168,7 +169,7 @@ public class WorkoutService {
 
     @Transactional
     public WorkoutResponse reorderExercises(UUID workoutId, List<UUID> orderedIds, UUID userId) {
-        Workout workout = findWorkout(workoutId, userId);
+        Workout workout = findOwnedWorkout(workoutId, userId);
 
         if (orderedIds.size() != workout.getExercises().size()) {
             throw new BusinessException("Ordered IDs count doesn't match workout exercises count");
@@ -187,10 +188,25 @@ public class WorkoutService {
         return WorkoutResponse.from(workoutRepository.save(workout));
     }
 
-    private Workout findWorkout(UUID id, UUID userId) {
+    /** Leitura: treinos do próprio usuário ou presets do sistema. */
+    private Workout findReadableWorkout(UUID id, UUID userId) {
         return workoutRepository.findByIdAndUserId(id, userId)
                 .or(() -> workoutRepository.findByIdAndUserRole(id, UserRole.SYSTEM))
                 .orElseThrow(() -> ResourceNotFoundException.of("Workout", id));
+    }
+
+    /**
+     * Escrita: somente treinos do próprio usuário. Presets são somente leitura —
+     * para alterá-los, o usuário deve adotá-los (POST /workouts/{id}/adopt).
+     */
+    private Workout findOwnedWorkout(UUID id, UUID userId) {
+        return workoutRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> {
+                    if (workoutRepository.findByIdAndUserRole(id, UserRole.SYSTEM).isPresent()) {
+                        return new AccessDeniedException("Preset workouts are read-only; adopt it first");
+                    }
+                    return ResourceNotFoundException.of("Workout", id);
+                });
     }
 
     private void reindexExercises(Workout workout) {

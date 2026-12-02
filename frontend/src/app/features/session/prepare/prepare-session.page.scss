@@ -68,3 +68,12 @@ ion-toolbar { --color: var(--text1); }
   color: var(--text1); cursor: pointer;
   &:disabled { opacity: 0.5; }
 }
+
+.btn-adopt {
+  width: 100%; background: var(--volt); color: var(--on-volt); border: none;
+  border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700;
+  margin-bottom: 10px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  ion-spinner { width: 18px; height: 18px; }
+  &:disabled { opacity: 0.6; }
+}

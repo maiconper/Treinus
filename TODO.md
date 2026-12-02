@@ -10,22 +10,6 @@ Pendências conhecidas que precisam de ação futura. Diferente do `CHANGELOG.md
 
 **A decidir:** modelagem no banco (linha por série vs. lista de reps serializada), como fica a UI do `exercise-config.modal` pra alternar entre "reps única" e "reps por série" sem complicar o fluxo padrão, e se isso também precisa refletir na tela de execução do treino (`SessionModule`) e no registro manual.
 
-## Bug/melhoria: dias de descanso não contam pro streak ("dias seguidos")
-
-**Problema:** o streak exibido na home (`ProgressSummary.streak`) é calculado em `SessionService.java` (~linha 373-381): só incrementa quando `lastWorkout.equals(today.minusDays(1))`, ou seja, exige uma sessão **concluída** no dia anterior. Um dia de descanso planejado (`ProgramDay.restDay = true`) não gera sessão, então quebra o streak mesmo quando o usuário está seguindo o programa corretamente.
-
-**Desejado:** considerar dia de descanso programado como um dia "válido" pro streak — não deveria zerar a sequência.
-
-**A decidir:** a lógica de streak fica só no backend (`SessionService`, provavelmente precisa consultar `ProgramDay`/`ProgramWeek` do programa ativo pra saber se o dia anterior era descanso) ou também precisa ajustar `UserProfile.streak`/`lastWorkoutDate` (`UserProfile.java`) pra guardar esse contexto; como tratar dias de descanso não-planejados (fora do programa) ou quando não há programa ativo.
-
-## Bug: % concluído do programa ativo travado, não avança
-
-**Sintoma relatado:** o "% concluído" do programa ativo (card na home, `programPercent`, `home.page.ts:290-298`) fica travado num valor baixo (ex.: 2%) por muito tempo, concluindo ou não os treinos.
-
-**Causa raiz (já diagnosticada):** o getter `todayWorkout` (`home.page.ts:214-222`) percorre `activeProgram.weeks` **na ordem** e retorna o primeiro dia cujo `dayOfWeek` bate com hoje — ou seja, sempre resolve pra um `ProgramDay` da **Semana 1**, nunca da semana atual real (que já existe calculada corretamente em outro getter, `todayProgramWeek`, `home.page.ts:161-169`, via `activeProgram.startedAt`). Como `startWorkout()` (`home.page.ts:557`) usa `todayWorkout.id` como `programDayId` ao iniciar a sessão, toda sessão concluída — não importa a semana real — fica registrada contra um `ProgramDay` da Semana 1. No backend, `completedDaysMap()` (`ProgramService.java:297`) marca conclusão por `programDayId` específico, então o conjunto de dias concluídos trava no tamanho da Semana 1 (poucos dias) e nunca cresce, mesmo com treinos concluídos normalmente nas semanas seguintes.
-
-**Fix (não aplicado ainda, a pedido do usuário — só registrado):** trocar o loop de `todayWorkout` pra usar `todayProgramWeek` (a semana calculada corretamente) em vez de iterar a partir da Semana 1. Provavelmente `todayProgramDay` (`home.page.ts:234-242`) tem o mesmo bug (mesmo padrão de loop) e usa o resultado errado em `assignWorkoutToRestDay`/`openWorkoutOptions` etc. — vale checar/corrigir junto.
-
 ## Feature: selo de destaque nas mini-stats do Resumo (percentil entre usuários)
 
 **Pedido:** na aba Resumo de Progresso (`progress.page.html:408-434`, seção `.mini-stats` — hoje 6 cards: Sequência, Treinos, Séries, Tempo médio, Tempo total, PRs), cada mini-stat deve ganhar um selo de destaque quando o usuário estiver **entre os 20% melhores do app** naquela métrica, com texto tipo "Entre os 3% que mais treinaram" (percentil exato, não só o corte de 20%).
@@ -77,14 +61,6 @@ Pendências conhecidas que precisam de ação futura. Diferente do `CHANGELOG.md
 - O que acontece se o exercício adiado for adiado de novo e virar o último da lista — evitar loop (adiar pro fim indefinidamente sem nunca fazer) ou deixar explícito que na última vez não tem mais "depois" pra empurrar.
 - Se adiar reseta o descanso/timer atual (`startRest`) do próximo exercício ou segue normalmente.
 - Precisa de endpoint novo no backend (`POST /sessions/{id}/exercises/{exerciseId}/postpone`?) ou dá pra reaproveitar `skipExercise` com um flag (`postpone: boolean`) na mesma request.
-
-## Melhoria: mostrar quais recordes pessoais foram batidos ao concluir treino
-
-**Problema:** a tela pós-treino (`post-workout.page.html:32-33`) só mostra a contagem — "🎉 N novo(s) recorde(s) pessoal(is)!" — sem dizer quais exercícios/cargas foram recordes.
-
-**Bom saber:** o dado já existe no objeto recebido, não precisa de nada novo no backend. `SessionSummary.exercises` (`session.model.ts:85`) já traz `SessionExercise[]`, cada um com `exerciseName` (`session.model.ts:16`) e `sets: SessionSet[]`, e cada `SessionSet` já tem a flag `personalRecord?: boolean` (`session.model.ts:10`) + `weightKg`/`reps`. É só filtrar `summary.exercises` pelos sets com `personalRecord === true` e listar exercício + carga na tela — puramente frontend.
-
-**Desejado:** na tela pós-treino, ao lado/abaixo da contagem de PRs, listar cada recorde batido (nome do exercício + peso/reps), não só o número.
 
 ## Melhoria: catálogo de exercícios e treinos precisa estar mais completo
 

@@ -354,19 +354,22 @@ export class WorkoutsPage implements OnInit {
 
   async onDayClick(d: TimelineDay) {
     if (d.globalIndex >= this.todayGlobalIndex) return;
-    if (d.sessions.length === 0 && (!d.day || d.day.restDay)) return;
 
     const date = d.date;
     const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     const sessions = d.sessions;
+    // Dia de descanso/fora do programa: registra como treino avulso (sem vincular ao programDay)
+    const scheduledDay = d.day && !d.day.restDay ? d.day : null;
 
     if (sessions.length === 0) {
-      const workoutName = this.getWorkoutForDay(d.day)?.name ?? '';
+      const workoutName = this.getWorkoutForDay(scheduledDay ?? undefined)?.name ?? '';
       const a = await this.alert.create({
         header: 'Nenhum treino registrado',
         message: workoutName
           ? `Nenhum treino registrado neste dia. Gostaria de registrar "${workoutName}"?`
-          : 'Nenhum treino registrado neste dia. Gostaria de registrar um treino?',
+          : d.day?.restDay
+            ? 'Este era um dia de descanso. Gostaria de registrar um treino feito nele?'
+            : 'Nenhum treino registrado neste dia. Gostaria de registrar um treino?',
         buttons: [
           { text: 'Cancelar', role: 'cancel' },
           {
@@ -375,8 +378,8 @@ export class WorkoutsPage implements OnInit {
               this.router.navigate(['/tabs/workouts/register'], {
                 queryParams: {
                   date: iso,
-                  dayId: d.day?.id ?? null,
-                  workoutId: d.day?.workoutId ?? null,
+                  dayId: scheduledDay?.id ?? null,
+                  workoutId: scheduledDay?.workoutId ?? null,
                   workoutName,
                 },
               });
@@ -409,8 +412,8 @@ export class WorkoutsPage implements OnInit {
             this.router.navigate(['/tabs/workouts/register'], {
               queryParams: {
                 date: iso,
-                dayId: d.day?.id ?? null,
-                workoutId: d.day?.workoutId ?? null,
+                dayId: scheduledDay?.id ?? null,
+                workoutId: scheduledDay?.workoutId ?? null,
                 workoutName: '',
               },
             });
@@ -420,6 +423,16 @@ export class WorkoutsPage implements OnInit {
       ],
     });
     await sheet.present();
+  }
+
+  /** Registro livre de treino passado — a data é escolhida na própria tela (padrão: ontem). */
+  registerPastWorkout() {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    const iso = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    this.router.navigate(['/tabs/workouts/register'], {
+      queryParams: { date: iso },
+    });
   }
 
   goToHistory(sessionId: string) {
@@ -448,7 +461,9 @@ export class WorkoutsPage implements OnInit {
 
   startWorkout(day: ProgramDay) {
     if (day.workoutId) {
-      this.router.navigate(['/tabs/workouts/builder', day.workoutId]);
+      this.router.navigate(['/session/prepare', day.workoutId], {
+        queryParams: { programDayId: day.id },
+      });
     }
   }
 
@@ -502,7 +517,13 @@ export class WorkoutsPage implements OnInit {
     await sheet.present();
   }
 
+  /** Tocar num treino abre a tela "Prepare-se" (ver, iniciar ou — se preset — adicionar). */
   openWorkout(w: Workout) {
+    this.router.navigate(['/session/prepare', w.id]);
+  }
+
+  editWorkout(w: Workout, event: Event) {
+    event.stopPropagation();
     this.router.navigate(['/tabs/workouts/builder', w.id]);
   }
 

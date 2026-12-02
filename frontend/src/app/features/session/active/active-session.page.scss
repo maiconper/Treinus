@@ -98,8 +98,16 @@ ion-toolbar { --color: var(--text1); }
 
   .stepper-val {
     text-align: center;
-    div { font-size: 26px; color: var(--text1); }
+    display: flex; flex-direction: column; align-items: center; cursor: text;
     span { font-size: 9px; font-weight: 600; color: var(--text2); }
+  }
+
+  .stepper-input {
+    width: 110px; text-align: center; font-size: 26px; color: var(--text1);
+    background: transparent; border: none; border-bottom: 1px dashed var(--border);
+    padding: 0; outline: none; -moz-appearance: textfield;
+    &:focus { border-bottom-color: var(--volt); }
+    &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   }
 }
 

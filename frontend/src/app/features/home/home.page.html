@@ -70,6 +70,41 @@
       <ion-icon name="chevron-forward-outline" class="chevron"></ion-icon>
     </button>
 
+    <!-- Recuperação funcional -->
+    @if (activeRecoveryCases.length > 0) {
+    <div class="section-row">
+      <p class="section-lbl">Recuperação</p>
+      <button class="section-link" (click)="goToRecovery()">Ver todas</button>
+    </div>
+    @for (c of activeRecoveryCases; track c.id) {
+    <div class="recovery-card" (click)="openRecoveryCase(c)">
+      <div class="rc-top">
+        <div>
+          <p class="wc-meta">
+            {{ recoveryTypeLabels[c.type] }}@if (c.bodyRegion) { · {{ c.bodyRegion }} }
+          </p>
+          <p class="rc-title font-display">{{ c.title }}</p>
+        </div>
+        @if (c.lastPain !== null) {
+        <span class="rc-pain" [ngClass]="painLevel(c.lastPain)">Dor {{ c.lastPain }}/10</span>
+        }
+      </div>
+      <p class="rc-info">
+        {{ recoveryDaysLabel(c) }} · {{ c.sessionsCount }} sess{{ c.sessionsCount === 1 ? 'ão' : 'ões' }}
+      </p>
+      <button class="rc-btn" (click)="registerPhysioSession(c, $event)">
+        <app-icon name="plus" [size]="14" [strokeWidth]="2.4"></app-icon>
+        Registrar sessão de fisio
+      </button>
+    </div>
+    } } @else {
+    <button class="link-history-row" (click)="goToRecovery()">
+      <app-icon name="heart-rate" [size]="16" color="var(--text2)"></app-icon>
+      Recuperação funcional
+      <ion-icon name="chevron-forward-outline" class="chevron"></ion-icon>
+    </button>
+    }
+
     <!-- Completed sessions today -->
     @if (todaySessions.length > 0) {
     <p class="section-lbl">Concluídos hoje</p>
@@ -141,31 +176,7 @@
       </button>
     </div>
     } @else if (isTodayWorkoutDone && tomorrowWorkout) {
-    <p class="section-lbl">Treino de amanhã</p>
-    <div
-      class="workout-card"
-      (click)="openTomorrowWorkout()"
-      style="cursor: pointer"
-    >
-      <div class="wc-title-row">
-        <div>
-          <p class="wc-meta">
-            {{ activeProgram ? activeProgram.name : 'Treino avulso' }}
-          </p>
-          <p class="wc-title font-display">{{ tomorrowWorkout.workoutName }}</p>
-        </div>
-      </div>
-      @if (tomorrowWorkoutDetails; as w) {
-      <div class="wc-stats">
-        <span
-          >{{ w.exercises.length }} exercício{{ w.exercises.length !== 1 ? 's' :
-          '' }}</span
-        >
-        <span class="stat-sep">·</span>
-        <span class="stat-fade">~{{ estimatedMinutes(w) }} min</span>
-      </div>
-      }
-    </div>
+    <ng-container *ngTemplateOutlet="tomorrowCard"></ng-container>
     } @else if (!todayWorkout && isTodayRestDay) {
     <p class="section-lbl">Treino de hoje</p>
     <div class="rest-day-card">
@@ -179,6 +190,23 @@
         Aproveite para recuperar. O descanso é parte do treino.
       </p>
     </div>
+    <ng-container *ngTemplateOutlet="tomorrowCard"></ng-container>
+    } @else if (!todayWorkout) {
+    <p class="section-lbl">Treino de hoje</p>
+    <div class="no-workout-card">
+      <button class="btn-edit no-workout-menu" (click)="openNoWorkoutOptions()">
+        <ion-icon name="ellipsis-vertical"></ion-icon>
+      </button>
+      <app-icon name="calendar" [size]="26" color="var(--text3)"></app-icon>
+      <p>Nenhum treino para hoje.</p>
+      <button class="btn-secondary no-workout-btn" (click)="goToPrograms()">
+        Ver programas
+      </button>
+    </div>
+    <ng-container *ngTemplateOutlet="tomorrowCard"></ng-container>
+    }
+
+    <ng-template #tomorrowCard>
     @if (tomorrowWorkout) {
     <p class="section-lbl">Treino de amanhã</p>
     <div
@@ -205,19 +233,8 @@
       </div>
       }
     </div>
-    } } @else if (!todayWorkout) {
-    <p class="section-lbl">Treino de hoje</p>
-    <div class="no-workout-card">
-      <button class="btn-edit no-workout-menu" (click)="openNoWorkoutOptions()">
-        <ion-icon name="ellipsis-vertical"></ion-icon>
-      </button>
-      <app-icon name="calendar" [size]="26" color="var(--text3)"></app-icon>
-      <p>Nenhum treino para hoje.</p>
-      <button class="btn-secondary no-workout-btn" (click)="goToPrograms()">
-        Ver programas
-      </button>
-    </div>
     }
+    </ng-template>
   </div>
 
   <!-- Loading -->

@@ -1,10 +1,11 @@
 <ion-content class="auth-content">
 
   <!-- Step dots -->
-  <div class="step-dots" *ngIf="step < 4">
+  <div class="step-dots" *ngIf="step < 5">
     <div class="dot" [class.done]="step > 1" [class.active]="step === 1"></div>
     <div class="dot" [class.done]="step > 2" [class.active]="step === 2"></div>
-    <div class="dot" [class.active]="step === 3"></div>
+    <div class="dot" [class.done]="step > 3" [class.active]="step === 3"></div>
+    <div class="dot" [class.active]="step === 4"></div>
   </div>
 
   <!-- Step 1: Level -->
@@ -78,14 +79,45 @@
       <p><strong>{{ selectedDaysCount }} dia{{ selectedDaysCount > 1 ? 's' : '' }} selecionado{{ selectedDaysCount > 1 ? 's' : '' }}</strong> — {{ daysHint }}</p>
     </div>
 
-    <button class="btn-primary" [disabled]="selectedDaysCount === 0" (click)="finish()">
-      <ion-icon name="checkmark-outline"></ion-icon> Tudo certo, vamos lá!
+    <button class="btn-primary" [disabled]="selectedDaysCount === 0" (click)="next()">
+      <ion-icon name="arrow-forward-outline"></ion-icon> Próximo
     </button>
     <p class="switch-link" (click)="back()">← Voltar</p>
   </div>
 
-  <!-- Step 4: Ready -->
-  <div class="auth-form ready" *ngIf="step === 4">
+  <!-- Step 4: Dados corporais (opcional) -->
+  <div class="auth-form" *ngIf="step === 4">
+    <h2 class="font-display">Sobre você</h2>
+    <p class="sub">Opcional. Ajuda a acompanhar sua evolução. Você pode mudar depois no perfil.</p>
+
+    <div class="field">
+      <label for="ob-weight">Peso (kg)</label>
+      <ion-input id="ob-weight" type="number" inputmode="decimal" placeholder="Ex.: 72,5"
+        min="20" max="400" step="0.1" [(ngModel)]="bodyWeightKg"></ion-input>
+    </div>
+
+    <div class="field">
+      <label for="ob-height">Altura (cm)</label>
+      <ion-input id="ob-height" type="number" inputmode="numeric" placeholder="Ex.: 175"
+        min="50" max="300" step="1" [(ngModel)]="heightCm"></ion-input>
+    </div>
+
+    <div class="field">
+      <label for="ob-birth">Data de nascimento</label>
+      <ion-input id="ob-birth" type="date" [max]="maxBirthDate" [(ngModel)]="birthDate"></ion-input>
+    </div>
+
+    <p class="field-error" *ngIf="!bodyDataValid">Confira os valores: peso entre 20 e 400 kg, altura entre 50 e 300 cm.</p>
+
+    <button class="btn-primary" [disabled]="!bodyDataValid" (click)="finish()">
+      <ion-icon name="checkmark-outline"></ion-icon> Tudo certo, vamos lá!
+    </button>
+    <p class="switch-link" (click)="skipBodyData()">Pular por enquanto</p>
+    <p class="switch-link" (click)="back()">← Voltar</p>
+  </div>
+
+  <!-- Step 5: Ready -->
+  <div class="auth-form ready" *ngIf="step === 5">
     <div class="ready-icon">
       <app-icon name="check" [size]="30" color="var(--on-volt)" [strokeWidth]="2.6"></app-icon>
     </div>

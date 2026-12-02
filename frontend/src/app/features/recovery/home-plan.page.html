@@ -1,0 +1,105 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()" aria-label="Voltar">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Plano em casa</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else {
+    <div class="inner">
+      <p class="sub-line">
+        Os exercícios que o fisioterapeuta passou para fazer em casa. Eles aparecem como um
+        checklist do dia na tela do acompanhamento.
+      </p>
+
+      @if (lastSession) {
+        <button class="btn-copy" (click)="importFromLastSession()">
+          <ion-icon name="copy-outline"></ion-icon>
+          Trazer exercícios da última sessão ({{ lastSessionLabel }})
+        </button>
+      }
+
+      <datalist id="home-exercise-names">
+        @for (n of exerciseNames; track n) { <option [value]="n"></option> }
+      </datalist>
+
+      @for (e of entries; track $index; let i = $index) {
+        <div class="exercise-card">
+          <div class="ex-header">
+            <input
+              class="ex-name-input"
+              type="text"
+              maxlength="150"
+              list="home-exercise-names"
+              placeholder="Nome do exercício"
+              [(ngModel)]="e.name"
+            />
+            <button class="btn-icon" (click)="removeEntry(i)" aria-label="Remover do plano">
+              <ion-icon name="trash-outline"></ion-icon>
+            </button>
+          </div>
+          <div class="ex-grid">
+            <label>
+              Séries
+              <input class="num-input" type="number" inputmode="numeric" min="1" placeholder="—" [(ngModel)]="e.sets" />
+            </label>
+            <label>
+              Reps
+              <input class="num-input" type="number" inputmode="numeric" min="1" placeholder="—" [(ngModel)]="e.reps" />
+            </label>
+            <label>
+              Sustentação (s)
+              <input class="num-input" type="number" inputmode="numeric" min="1" placeholder="—" [(ngModel)]="e.holdSeconds" />
+            </label>
+          </div>
+          <input
+            class="load-input"
+            type="text"
+            maxlength="60"
+            placeholder="Carga (ex.: elástico vermelho, caneleira 2kg)"
+            [(ngModel)]="e.load"
+          />
+          <div class="times-row">
+            <span>Vezes por dia</span>
+            <div class="chip-row">
+              @for (n of timesOptions; track n) {
+                <button class="chip small" [class.selected]="e.timesPerDay === n" (click)="setTimes(e, n)">{{ n }}×</button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      <button class="btn-dashed" (click)="addEntry()">
+        <app-icon name="plus" [size]="16"></app-icon>
+        Adicionar exercício
+      </button>
+    </div>
+  }
+</ion-content>
+
+@if (!loading) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner">
+      @if (removesLoggedExercise) {
+        <p class="footer-note">O histórico dos exercícios removidos continua no relatório.</p>
+      }
+      <button class="btn-primary" [disabled]="saving" (click)="save()">
+        @if (saving) {
+          <ion-spinner name="crescent"></ion-spinner>
+          Salvando...
+        } @else {
+          <app-icon name="check" [size]="18"></app-icon>
+          Salvar plano
+        }
+      </button>
+    </div>
+  </ion-footer>
+}

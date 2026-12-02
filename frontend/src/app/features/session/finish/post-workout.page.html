@@ -41,6 +41,25 @@
       <p>Você chegou ao <strong>Nível {{ summary.newLevel }}</strong>!</p>
     </div>
 
+    <!-- Personal records -->
+    @if (personalRecords.length > 0) {
+      <p class="section-lbl" style="margin-top: 8px">Novos recordes</p>
+      <div class="pr-list">
+        @for (pr of personalRecords; track $index) {
+          <div class="pr-item">
+            <div class="pr-info">
+              <span class="pr-name">{{ pr.exerciseName }}</span>
+              <span class="pr-meta">{{ pr.reps }} reps</span>
+            </div>
+            <div class="pr-weight">
+              <ion-icon name="trophy-outline"></ion-icon>
+              {{ pr.weightKg | number:'1.0-1' }} kg
+            </div>
+          </div>
+        }
+      </div>
+    }
+
     <!-- Exercises summary -->
     <p class="section-lbl" style="margin-top: 8px">Exercícios</p>
     <div class="ex-row" *ngFor="let ex of summary.exercises">

@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AlertController, LoadingController } from '@ionic/angular';
+import { AlertController, ToastController } from '@ionic/angular';
 import { SessionService } from '../../../core/services/session.service';
 import { ExerciseService } from '../../../core/services/exercise.service';
 import { Session, SessionExercise, Exercise } from '../../../core/models';
@@ -17,6 +17,7 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
   currentExerciseIndex = 0;
   reps = 10;
   weight = 0;
+  savingSet = false;
   restSeconds = 0;
   restRunning = false;
   private restTimer?: Subscription;
@@ -31,7 +32,7 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
     private sessionService: SessionService,
     private exerciseService: ExerciseService,
     private alert: AlertController,
-    private loading: LoadingController,
+    private toastCtrl: ToastController,
   ) {}
 
   ngOnInit() {
@@ -127,19 +128,42 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
   }
 
   decWeight() {
-    this.weight = Math.max(0, this.weight - 2.5);
+    this.weight = Math.max(0, this.roundWeight(this.weight - 2.5));
   }
+  incWeight() {
+    this.weight = Math.min(999, this.roundWeight(this.weight + 2.5));
+  }
+
+  /** Valor digitado no campo de carga (aceita vírgula ou ponto, ex.: 42,5). */
+  setWeight(value: unknown) {
+    const n = typeof value === 'number' ? value : parseFloat(String(value ?? '').replace(',', '.'));
+    this.weight = Number.isFinite(n) ? Math.min(999, Math.max(0, this.roundWeight(n))) : 0;
+  }
+
+  setReps(value: unknown) {
+    const n = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
+    this.reps = Number.isFinite(n) ? Math.min(999, Math.max(0, Math.round(n))) : 0;
+  }
+
+  get canLogSet(): boolean {
+    return this.reps >= 1;
+  }
+
+  selectAll(event: Event) {
+    (event.target as HTMLInputElement).select();
+  }
+
+  private roundWeight(n: number): number {
+    return Math.round(n * 100) / 100;
+  }
+
   decReps() {
     this.reps = Math.max(1, this.reps - 1);
   }
 
-  async logSet() {
-    if (!this.session || !this.currentExercise) return;
-    const loader = await this.loading.create({
-      spinner: 'crescent',
-      duration: 500,
-    });
-    await loader.present();
+  logSet() {
+    if (!this.session || !this.currentExercise || this.savingSet || !this.canLogSet) return;
+    this.savingSet = true;
     this.sessionService
       .logSet(this.session.id, this.currentExercise.id, {
         reps: this.reps,
@@ -147,8 +171,20 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (s) => {
+          this.savingSet = false;
           this.session = s;
           this.startRest(this.currentExercise?.restSeconds ?? 90);
+        },
+        error: async () => {
+          // A série NÃO foi salva: mantém os valores na tela para o usuário tentar de novo.
+          this.savingSet = false;
+          const t = await this.toastCtrl.create({
+            message: 'A série não foi registrada. Verifique a conexão e toque em "Confirmar série" de novo.',
+            duration: 4000,
+            position: 'top',
+            color: 'danger',
+          });
+          await t.present();
         },
       });
   }
@@ -263,7 +299,9 @@ export class ActiveSessionPage implements OnInit, OnDestroy {
   private resetInputsForCurrentExercise() {
     const ex = this.currentExercise;
     this.reps = ex?.plannedRepsMax ?? ex?.plannedRepsMin ?? 10;
-    this.weight = 0;
+    // Carga: última série já feita neste exercício > carga planejada no treino > 0.
+    const lastSet = ex?.sets.length ? ex.sets[ex.sets.length - 1] : null;
+    this.weight = lastSet?.weightKg ?? ex?.plannedWeightKg ?? 0;
   }
 
   async finish() {

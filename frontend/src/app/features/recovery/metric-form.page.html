@@ -1,0 +1,98 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()" aria-label="Voltar">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>{{ isEdit ? 'Editar medida' : 'Nova medida' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else {
+    <div class="inner">
+      @if (!isEdit) {
+        <div class="field">
+          <span class="field-lbl">Sugestões</span>
+          <div class="chip-row">
+            @for (s of suggestions; track s.name) {
+              <button class="chip small" [class.selected]="name === s.name" (click)="applySuggestion(s)">
+                {{ s.name }} ({{ s.unit }})
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="field">
+        <label class="field-lbl" for="mf-name">O que medir</label>
+        <input id="mf-name" class="text-input title-input" type="text" maxlength="100"
+               placeholder="Ex.: Flexão do joelho" [(ngModel)]="name" />
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="mf-unit">Unidade</label>
+        <input id="mf-unit" class="text-input" type="text" maxlength="20" placeholder="Ex.: °, kg, cm"
+               [(ngModel)]="unit" />
+        <div class="chip-row" style="margin-top: 6px">
+          @for (u of unitOptions; track u) {
+            <button class="chip small" [class.selected]="unit === u" (click)="unit = u">{{ u }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">Evolução boa é</span>
+        <div class="chip-row">
+          <button class="chip" [class.selected]="higherIsBetter" (click)="higherIsBetter = true">↑ Aumentar</button>
+          <button class="chip" [class.selected]="!higherIsBetter" (click)="higherIsBetter = false">↓ Diminuir</button>
+        </div>
+        <p class="field-hint">
+          {{ higherIsBetter
+            ? 'Ex.: amplitude de movimento, força, tempo de apoio.'
+            : 'Ex.: inchaço (circunferência), déficit de extensão.' }}
+        </p>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="mf-target">Meta <span class="opt">(opcional{{ unit ? ', em ' + unit : '' }})</span></label>
+        <input id="mf-target" class="text-input" type="number" inputmode="decimal" min="0" step="any"
+               placeholder="Ex.: 130" [(ngModel)]="targetValue" />
+      </div>
+
+      @if (!isEdit) {
+        <p class="section-lbl spaced">Primeira medição <span class="opt-inline">(opcional)</span></p>
+        <div class="inline-fields">
+          <div class="field">
+            <label class="field-lbl" for="mf-first">Valor{{ unit ? ' (' + unit + ')' : '' }}</label>
+            <input id="mf-first" class="text-input" type="number" inputmode="decimal" min="0" step="any"
+                   placeholder="—" [(ngModel)]="firstValue" />
+          </div>
+          <div class="field">
+            <label class="field-lbl" for="mf-date">Data</label>
+            <input id="mf-date" class="text-input" type="date" [max]="maxDate" [(ngModel)]="firstDate" />
+          </div>
+        </div>
+      }
+    </div>
+  }
+</ion-content>
+
+@if (!loading) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner">
+      <button class="btn-primary" [disabled]="!canSave || saving" (click)="save()">
+        @if (saving) {
+          <ion-spinner name="crescent"></ion-spinner>
+          Salvando...
+        } @else {
+          <app-icon name="check" [size]="18"></app-icon>
+          {{ isEdit ? 'Salvar alterações' : 'Criar medida' }}
+        }
+      </button>
+    </div>
+  </ion-footer>
+}

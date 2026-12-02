@@ -11,7 +11,13 @@ import { LoadingController, ToastController } from '@ionic/angular';
   standalone: false,
 })
 export class OnboardingPage {
-  step = 1; // 1=level, 2=goal, 3=days, 4=ready
+  step = 1; // 1=level, 2=goal, 3=days, 4=body (opcional), 5=ready
+
+  // Passo 4 — dados corporais (opcionais)
+  bodyWeightKg: number | null = null;
+  heightCm: number | null = null;
+  birthDate = '';
+  readonly maxBirthDate = new Date().toISOString().slice(0, 10);
 
   level: FitnessLevel | null = null;
   goal: FitnessGoal | null = null;
@@ -52,13 +58,37 @@ export class OnboardingPage {
   get daysHint(): string {
     const n = this.selectedDaysCount;
     if (n === 0) return 'Selecione os dias em que você treina.';
-    if (n <= 2) return `${n} dia${n > 1 ? 's' : ''} — ótimo para full body.`;
-    if (n <= 4) return `${n} dias — ótimo para um programa PPL ou ABC.`;
-    return `${n} dias — programa de alta frequência.`;
+    if (n <= 2) return 'bom para treinar o corpo todo em cada sessão.';
+    if (n <= 4) return 'bom para dividir o corpo em partes, um grupo muscular por dia.';
+    return 'alta frequência: lembre-se de reservar dias para descansar.';
   }
 
   next() {
-    if (this.step < 3) this.step++;
+    if (this.step < 4) this.step++;
+  }
+
+  private toNumber(v: unknown, integer = false): number | undefined {
+    if (v === null || v === undefined || v === '') return undefined;
+    const n = Number(String(v).replace(',', '.'));
+    if (!Number.isFinite(n)) return undefined;
+    return integer ? Math.round(n) : n;
+  }
+
+  /** Validação leve dos dados opcionais (mesmos limites do back-end). */
+  get bodyDataValid(): boolean {
+    const w = this.toNumber(this.bodyWeightKg);
+    const h = this.toNumber(this.heightCm);
+    if (w != null && (w < 20 || w > 400)) return false;
+    if (h != null && (h < 50 || h > 300)) return false;
+    if (this.birthDate && this.birthDate > this.maxBirthDate) return false;
+    return true;
+  }
+
+  skipBodyData() {
+    this.bodyWeightKg = null;
+    this.heightCm = null;
+    this.birthDate = '';
+    this.finish();
   }
 
   back() {
@@ -73,10 +103,13 @@ export class OnboardingPage {
       fitnessLevel: this.level!,
       goal: this.goal!,
       availableDaysPerWeek: this.selectedDaysCount || 3,
+      bodyWeightKg: this.toNumber(this.bodyWeightKg),
+      heightCm: this.toNumber(this.heightCm, true),
+      birthDate: this.birthDate || undefined,
     }).subscribe({
       next: () => {
         loader.dismiss();
-        this.step = 4;
+        this.step = 5;
       },
       error: async () => {
         loader.dismiss();

@@ -36,7 +36,7 @@
                 [attr.data-week]="d.weekNumber"
                 [class.is-today]="d.globalIndex === todayGlobalIndex"
                 [class.is-past]="d.globalIndex < todayGlobalIndex"
-                [class.is-clickable]="d.globalIndex < todayGlobalIndex && (d.sessions.length > 0 || (!!d.day && !d.day.restDay))"
+                [class.is-clickable]="d.globalIndex < todayGlobalIndex"
                 [class.week-end]="d.dayOfWeek === 7"
                 (click)="onDayClick(d)"
               >
@@ -55,6 +55,11 @@
             }
           </div>
         }
+
+        <button class="btn-register-past" (click)="registerPastWorkout()">
+          <ion-icon name="calendar-outline"></ion-icon>
+          Registrar treino passado
+        </button>
 
         @if (activeProgram) {
 
@@ -171,20 +176,20 @@
           </div>
         }
 
-        <!-- Treinos avulsos -->
-        <p class="section-label mt">TREINOS AVULSOS</p>
+        <!-- Meus treinos -->
+        <p class="section-label mt">MEUS TREINOS</p>
 
-        @if (allWorkouts.length === 0) {
+        @if (workouts.length === 0) {
           <div class="empty-state">
             <ion-icon name="barbell-outline"></ion-icon>
-            <p>Nenhum treino disponível.</p>
+            <p>Você ainda não tem treinos. Crie um ou adicione um do catálogo abaixo.</p>
             <button class="btn-primary" (click)="createWorkout()">
               <app-icon name="plus" [size]="18"></app-icon> Criar treino
             </button>
           </div>
         }
 
-        @for (w of allWorkouts; track w.id) {
+        @for (w of workouts; track w.id) {
           <div class="workout-item" (click)="openWorkout(w)">
             <div class="wi-icon">
               <app-icon name="dumbbell" [size]="20"></app-icon>
@@ -193,16 +198,37 @@
               <p class="wi-name font-display">{{ w.name }}</p>
               <p class="wi-meta">
                 {{ w.exercises.length }} exercício{{ w.exercises.length !== 1 ? 's' : '' }}
-                @if (w.preset) { <span class="preset-badge">· Treinus</span> }
               </p>
             </div>
-            @if (!w.preset) {
-              <ion-button fill="clear" size="small" (click)="deleteWorkout(w, $event)" color="medium">
-                <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-              </ion-button>
-            }
-            <ion-icon name="chevron-forward-outline" class="wi-arrow"></ion-icon>
+            <ion-button fill="clear" size="small" (click)="editWorkout(w, $event)" color="medium" aria-label="Editar treino">
+              <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+            </ion-button>
+            <ion-button fill="clear" size="small" (click)="deleteWorkout(w, $event)" color="medium" aria-label="Excluir treino">
+              <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+            </ion-button>
           </div>
+        }
+
+        <!-- Catálogo de treinos prontos (presets, somente leitura) -->
+        @if (presets.length > 0) {
+          <p class="section-label mt">CATÁLOGO TREINUS</p>
+          <p class="section-hint">Treinos prontos. Toque para ver e adicionar aos seus treinos.</p>
+
+          @for (w of presets; track w.id) {
+            <div class="workout-item" (click)="openWorkout(w)">
+              <div class="wi-icon">
+                <app-icon name="dumbbell" [size]="20"></app-icon>
+              </div>
+              <div class="wi-info">
+                <p class="wi-name font-display">{{ w.name }}</p>
+                <p class="wi-meta">
+                  {{ w.exercises.length }} exercício{{ w.exercises.length !== 1 ? 's' : '' }}
+                  <span class="preset-badge">· Treinus</span>
+                </p>
+              </div>
+              <ion-icon name="chevron-forward-outline" class="wi-arrow"></ion-icon>
+            </div>
+          }
         }
 
       }

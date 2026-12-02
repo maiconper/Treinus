@@ -1,0 +1,84 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Sessão de fisioterapia</ion-title>
+    @if (session) {
+      <ion-buttons slot="end">
+        <ion-button fill="clear" color="dark" (click)="openOptions()">
+          <ion-icon slot="icon-only" name="ellipsis-vertical"></ion-icon>
+        </ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else if (!session) {
+    <p class="empty-line">Sessão não encontrada.</p>
+  } @else {
+    <div class="inner">
+      <p class="meta-line">{{ locationLabels[session.location] }}</p>
+      <p class="sub-line">{{ dateText }}</p>
+
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <p class="stat-val">
+            @if (session.durationMinutes) { {{ session.durationMinutes }}<span> min</span> } @else { — }
+          </p>
+          <p class="stat-lbl">Duração</p>
+        </div>
+        <div class="stat-cell">
+          @if (session.painBefore !== null) {
+            <p class="stat-val" [ngClass]="'pain-' + painLevel(session.painBefore)">{{ session.painBefore }}<span>/10</span></p>
+          } @else {
+            <p class="stat-val">—</p>
+          }
+          <p class="stat-lbl">Dor antes</p>
+        </div>
+        <div class="stat-cell">
+          @if (session.painAfter !== null) {
+            <p class="stat-val" [ngClass]="'pain-' + painLevel(session.painAfter)">{{ session.painAfter }}<span>/10</span></p>
+          } @else {
+            <p class="stat-val">—</p>
+          }
+          <p class="stat-lbl">Dor depois</p>
+        </div>
+      </div>
+
+      @if (session.modalities.length > 0) {
+        <p class="section-lbl spaced">Recursos aplicados</p>
+        <div class="chip-row">
+          @for (m of session.modalities; track m) {
+            <span class="chip small static">{{ modalityLabels[m] }}</span>
+          }
+        </div>
+      }
+
+      @if (session.exercises.length > 0) {
+        <p class="section-lbl spaced">Exercícios</p>
+        @for (e of session.exercises; track e.id) {
+          <div class="exercise-card">
+            <p class="ex-name">{{ e.name }}</p>
+            @if (exerciseDetail(e)) {
+              <p class="ex-detail">{{ exerciseDetail(e) }}</p>
+            }
+            @if (e.notes) {
+              <p class="ex-notes">{{ e.notes }}</p>
+            }
+          </div>
+        }
+      }
+
+      @if (session.notes) {
+        <p class="section-lbl spaced">Observações</p>
+        <div class="notes-box">{{ session.notes }}</div>
+      }
+    </div>
+  }
+</ion-content>

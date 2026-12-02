@@ -86,7 +86,9 @@ export class ExercisePickerModal implements OnInit {
     const toast = await this.toastCtrl.create({
       message: `${name} adicionado ao treino`,
       duration: 2000,
-      position: 'top',
+      // Embaixo: no topo o toast cobria o botão de fechar da lista.
+      position: 'bottom',
+      swipeGesture: 'vertical',
       color: 'success',
       icon: 'checkmark-circle-outline',
     });

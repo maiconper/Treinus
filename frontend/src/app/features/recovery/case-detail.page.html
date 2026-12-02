@@ -1,0 +1,323 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Recuperação</ion-title>
+    @if (recoveryCase) {
+      <ion-buttons slot="end">
+        <ion-button fill="clear" color="dark" (click)="openOptions()">
+          <ion-icon slot="icon-only" name="ellipsis-vertical"></ion-icon>
+        </ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else if (!recoveryCase) {
+    <p class="empty-line">Acompanhamento não encontrado.</p>
+  } @else {
+    <div class="inner">
+      <p class="meta-line">
+        {{ typeLabels[recoveryCase.type] }}@if (recoveryCase.bodyRegion) { · {{ recoveryCase.bodyRegion }} }
+      </p>
+      <p class="page-title font-display">{{ recoveryCase.title }}</p>
+      @if (eventDateText) {
+        <p class="sub-line">{{ eventDateText }}</p>
+      }
+
+      @if (!isActive) {
+        <div class="status-banner">
+          <ion-icon name="checkmark-done-outline"></ion-icon>
+          Recuperação concluída em {{ endedText }}
+        </div>
+      }
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        @if (daysCount !== null) {
+          <div class="stat-cell">
+            <p class="stat-val">{{ daysCount }}</p>
+            <p class="stat-lbl">{{ daysLabel }}</p>
+          </div>
+        }
+        <div class="stat-cell">
+          <p class="stat-val">{{ recoveryCase.sessionsCount }}</p>
+          <p class="stat-lbl">Sessões</p>
+        </div>
+        <div class="stat-cell">
+          <p class="stat-val">{{ sessionsLast7Days }}</p>
+          <p class="stat-lbl">Últimos 7 dias</p>
+        </div>
+        <div class="stat-cell">
+          @if (recoveryCase.lastPain !== null) {
+            <p class="stat-val" [ngClass]="'pain-' + painLevel(recoveryCase.lastPain)">
+              {{ recoveryCase.lastPain }}<span>/10</span>
+            </p>
+          } @else {
+            <p class="stat-val">—</p>
+          }
+          <p class="stat-lbl">Dor atual</p>
+        </div>
+      </div>
+
+      <!-- Plano em casa: checklist de hoje -->
+      @if (activeHomeExercises.length > 0) {
+        <div class="section-row">
+          <p class="section-lbl">Plano em casa · hoje</p>
+          @if (isActive) {
+            <button class="btn-link" (click)="editHomePlan()">Editar plano</button>
+          }
+        </div>
+        <div class="plan-card">
+          <div class="plan-head">
+            <span class="plan-progress">
+              {{ homeDoneTodayCount }} de {{ activeHomeExercises.length }} feito{{ activeHomeExercises.length !== 1 ? 's' : '' }}
+            </span>
+            @if (homeAdherence7.pct !== null) {
+              <span class="plan-adherence">Adesão em 7 dias: <strong>{{ homeAdherence7.pct }}%</strong></span>
+            }
+          </div>
+          @for (e of activeHomeExercises; track e.id) {
+            <button
+              class="plan-item"
+              [class.done]="isDoneToday(e)"
+              [disabled]="!isActive || busyExercises.has(e.id)"
+              (click)="toggleHomeExercise(e)"
+              [attr.aria-label]="(isDoneToday(e) ? 'Desmarcar ' : 'Marcar como feito: ') + e.name"
+            >
+              <span class="plan-check">
+                @if (busyExercises.has(e.id)) {
+                  <ion-spinner name="crescent"></ion-spinner>
+                } @else if (isDoneToday(e)) {
+                  <app-icon name="check" [size]="14" color="var(--on-volt)" [strokeWidth]="2.8"></app-icon>
+                }
+              </span>
+              <span class="plan-body">
+                <span class="plan-name">{{ e.name }}</span>
+                @if (exerciseDose(e)) { <span class="plan-dose">{{ exerciseDose(e) }}</span> }
+              </span>
+              @if (e.timesPerDay > 1) {
+                <span class="plan-count">{{ doneToday(e) }}/{{ e.timesPerDay }}</span>
+                @if (doneToday(e) > 0 && !isDoneToday(e)) {
+                  <span class="plan-undo" role="button" aria-label="Desfazer uma execução" (click)="undoHomeExercise(e, $event)">
+                    <ion-icon name="arrow-undo-outline"></ion-icon>
+                  </span>
+                }
+              }
+            </button>
+          }
+        </div>
+      } @else if (isActive) {
+        <button class="cta-card" (click)="editHomePlan()">
+          <ion-icon name="home-outline"></ion-icon>
+          <span>
+            <strong>Montar plano em casa</strong>
+            <small>Os exercícios que o fisioterapeuta passou, com um checklist por dia.</small>
+          </span>
+          <ion-icon name="chevron-forward-outline" class="chevron"></ion-icon>
+        </button>
+      }
+
+      <!-- Pain chart -->
+      @if (painPoints.length >= 2) {
+        <p class="section-lbl spaced">Evolução da dor</p>
+        <div class="chart-card">
+          <div class="chart-head">
+            <span class="chart-title">Escala 0–10</span>
+            @if (painTrend !== null) {
+              <span
+                class="chart-trend"
+                [class.pain-low]="painTrend < 0"
+                [class.pain-high]="painTrend > 0"
+              >
+                @if (painTrend < 0) { ↓ {{ -painTrend }} ponto{{ painTrend === -1 ? '' : 's' }} }
+                @else if (painTrend > 0) { ↑ {{ painTrend }} ponto{{ painTrend === 1 ? '' : 's' }} }
+                @else { Estável }
+              </span>
+            }
+          </div>
+          <svg viewBox="0 0 300 120" role="img" aria-label="Gráfico de evolução da dor">
+            @for (g of [0, 5, 10]; track g) {
+              <line
+                [attr.x1]="chart.left" [attr.x2]="chart.right"
+                [attr.y1]="painY(g)" [attr.y2]="painY(g)"
+                stroke="rgba(255,255,255,0.08)" stroke-width="1"
+              />
+              <text
+                [attr.x]="chart.left - 8" [attr.y]="painY(g) + 3"
+                text-anchor="end" font-size="9" fill="var(--text3)"
+              >{{ g }}</text>
+            }
+            <polyline
+              [attr.points]="painPolyline"
+              fill="none" stroke="var(--text2)" stroke-width="1.5"
+              stroke-linejoin="round" stroke-linecap="round"
+            />
+            @for (p of painPoints; track $index) {
+              <circle
+                [attr.cx]="p.x" [attr.cy]="p.y" r="4"
+                [attr.fill]="p.level === 'low' ? 'var(--ice)' : p.level === 'mid' ? 'var(--volt)' : 'var(--danger)'"
+              />
+            }
+          </svg>
+        </div>
+      }
+
+      <!-- Medidas funcionais -->
+      <div class="section-row">
+        <p class="section-lbl">Medidas</p>
+        @if (isActive && recoveryCase.metrics.length > 0) {
+          <button class="btn-link" (click)="newMetric()">+ Nova medida</button>
+        }
+      </div>
+      @for (m of recoveryCase.metrics; track m.id) {
+        <button class="metric-card" (click)="openMetric(m)">
+          <div class="mc-top">
+            <span class="mc-name">{{ m.name }}</span>
+            @if (summary(m).last !== null) {
+              <span class="mc-value font-display">{{ formatNumber(summary(m).last) }}<small>{{ m.unit }}</small></span>
+            } @else {
+              <span class="mc-empty">sem medições</span>
+            }
+          </div>
+          @if (sparklines.get(m.id); as line) {
+            <svg class="mc-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+              <polyline [attr.points]="line" fill="none" stroke="var(--ice)" stroke-width="1.6"
+                        stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+            </svg>
+          }
+          <div class="mc-foot">
+            @if (changeLabel(m)) {
+              <span [class.good]="summary(m).improved === true" [class.bad]="summary(m).improved === false">
+                {{ changeLabel(m) }}
+              </span>
+            }
+            @if (m.targetValue !== null) {
+              <span class="mc-target">
+                @if (summary(m).targetReached) { Meta atingida ✓ } @else { Meta {{ formatNumber(m.targetValue) }}{{ m.unit }} }
+              </span>
+            }
+          </div>
+          @if (summary(m).targetPct !== null) {
+            <div class="mc-bar"><span [style.width.%]="summary(m).targetPct"></span></div>
+          }
+        </button>
+      } @empty {
+        @if (isActive) {
+          <button class="cta-card" (click)="newMetric()">
+            <ion-icon name="analytics-outline"></ion-icon>
+            <span>
+              <strong>Acompanhar uma medida</strong>
+              <small>Amplitude de movimento, força, inchaço... e veja a evolução até a meta.</small>
+            </span>
+            <ion-icon name="chevron-forward-outline" class="chevron"></ion-icon>
+          </button>
+        } @else {
+          <p class="empty-line">Nenhuma medida registrada.</p>
+        }
+      }
+
+      <!-- Marcos -->
+      <div class="section-row">
+        <p class="section-lbl">
+          Marcos
+          @if (recoveryCase.milestones.length > 0) {
+            <span class="lbl-count">{{ recoveryCase.milestonesAchieved }}/{{ recoveryCase.milestonesTotal }}</span>
+          }
+        </p>
+        @if (isActive && recoveryCase.milestones.length > 0) {
+          <button class="btn-link" (click)="addMilestone()">+ Novo marco</button>
+        }
+      </div>
+      @if (recoveryCase.milestones.length > 0) {
+        <div class="milestone-list">
+          @for (m of recoveryCase.milestones; track m.id) {
+            <div class="milestone-item" [class.done]="m.achievedOn">
+              <button class="ms-main" [disabled]="!isActive" (click)="toggleMilestone(m)"
+                      [attr.aria-label]="(m.achievedOn ? 'Desmarcar ' : 'Marcar como alcançado: ') + m.title">
+                <span class="ms-check">
+                  @if (m.achievedOn) {
+                    <app-icon name="check" [size]="13" color="var(--on-volt)" [strokeWidth]="2.8"></app-icon>
+                  }
+                </span>
+                <span class="ms-title">{{ m.title }}</span>
+                @if (m.achievedOn) { <span class="ms-date">{{ milestoneDate(m) }}</span> }
+              </button>
+              @if (isActive) {
+                <button class="btn-icon" aria-label="Opções do marco" (click)="milestoneOptions(m, $event)">
+                  <ion-icon name="ellipsis-horizontal"></ion-icon>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else if (isActive) {
+        <div class="milestone-empty">
+          <p>O que você quer voltar a fazer? Toque para adicionar:</p>
+          <div class="chip-row">
+            @for (t of milestoneSuggestions; track t) {
+              <button class="chip small" (click)="addMilestone(t)">+ {{ t }}</button>
+            }
+            <button class="chip small" (click)="addMilestone()">Outro…</button>
+          </div>
+        </div>
+      } @else {
+        <p class="empty-line">Nenhum marco registrado.</p>
+      }
+
+      @if (recoveryCase.notes) {
+        <p class="section-lbl spaced">Observações</p>
+        <div class="notes-box">{{ recoveryCase.notes }}</div>
+      }
+
+      <!-- Sessions -->
+      <p class="section-lbl spaced">Sessões de fisioterapia</p>
+      @for (s of recoveryCase.sessions; track s.id) {
+        <button class="session-item" (click)="openSession(s)">
+          <div class="si-date">
+            <p class="si-day">{{ sessionDay(s) }}</p>
+            <p class="si-month">{{ sessionMonth(s) }}</p>
+          </div>
+          <div class="si-body">
+            <p class="si-title">{{ locationLabels[s.location] }}</p>
+            <p class="si-sub">{{ sessionSummary(s) }}</p>
+          </div>
+          @if (s.painBefore !== null && s.painAfter !== null) {
+            <span class="si-pain">
+              <span [ngClass]="'pain-' + painLevel(s.painBefore)">{{ s.painBefore }}</span>
+              →
+              <span [ngClass]="'pain-' + painLevel(s.painAfter)">{{ s.painAfter }}</span>
+            </span>
+          } @else if (sessionPain(s) !== null) {
+            <span class="si-pain" [ngClass]="'pain-' + painLevel(sessionPain(s))">{{ sessionPain(s) }}</span>
+          }
+          <ion-icon name="chevron-forward-outline" class="chevron"></ion-icon>
+        </button>
+      } @empty {
+        <p class="empty-line">Nenhuma sessão registrada ainda.</p>
+      }
+
+      <button class="btn-report" (click)="openReport()">
+        <ion-icon name="document-text-outline"></ion-icon>
+        Relatório para o fisioterapeuta
+      </button>
+    </div>
+  }
+</ion-content>
+
+@if (recoveryCase && isActive) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner">
+      <button class="btn-primary" (click)="registerSession()">
+        <app-icon name="plus" [size]="18"></app-icon>
+        Registrar sessão
+      </button>
+    </div>
+  </ion-footer>
+}

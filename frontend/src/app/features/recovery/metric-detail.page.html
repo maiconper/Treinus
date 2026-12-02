@@ -1,0 +1,124 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()" aria-label="Voltar">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Medida</ion-title>
+    @if (metric) {
+      <ion-buttons slot="end">
+        <ion-button fill="clear" color="dark" (click)="openOptions()" aria-label="Opções">
+          <ion-icon slot="icon-only" name="ellipsis-vertical"></ion-icon>
+        </ion-button>
+      </ion-buttons>
+    }
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else if (!metric || !summary) {
+    <p class="empty-line">Medida não encontrada.</p>
+  } @else {
+    <div class="inner">
+      <p class="meta-line">{{ metric.higherIsBetter ? 'Quanto maior, melhor' : 'Quanto menor, melhor' }}</p>
+      <p class="page-title font-display">{{ metric.name }}</p>
+
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <p class="stat-val">{{ formatNumber(summary.last) }}<span>{{ summary.last !== null ? metric.unit : '' }}</span></p>
+          <p class="stat-lbl">Atual</p>
+        </div>
+        <div class="stat-cell">
+          <p class="stat-val" [class.pain-low]="summary.improved === true" [class.pain-high]="summary.improved === false">
+            @if (summary.change === null) { — } @else {
+              {{ summary.change > 0 ? '+' : summary.change < 0 ? '−' : '' }}{{ formatNumber(summary.change < 0 ? -summary.change : summary.change) }}<span>{{ metric.unit }}</span>
+            }
+          </p>
+          <p class="stat-lbl">Desde a 1ª</p>
+        </div>
+        <div class="stat-cell">
+          <p class="stat-val">
+            @if (metric.targetValue !== null) { {{ formatNumber(metric.targetValue) }}<span>{{ metric.unit }}</span> } @else { — }
+          </p>
+          <p class="stat-lbl">{{ summary.targetReached ? 'Meta ✓' : 'Meta' }}</p>
+        </div>
+      </div>
+
+      @if (summary.targetPct !== null && !summary.targetReached) {
+        <div class="target-progress">
+          <div class="mc-bar"><span [style.width.%]="summary.targetPct"></span></div>
+          <span>{{ summary.targetPct }}% do caminho até a meta</span>
+        </div>
+      }
+
+      @if (points.length >= 2) {
+        <div class="chart-card" style="margin-top: 12px">
+          <div class="chart-head">
+            <span class="chart-title">Evolução ({{ metric.unit }})</span>
+            @if (targetY !== null) { <span class="chart-legend">┄ meta</span> }
+          </div>
+          <svg viewBox="0 0 300 120" role="img" [attr.aria-label]="'Gráfico de evolução de ' + metric.name">
+            @for (g of gridLines; track $index) {
+              <line [attr.x1]="box.left" [attr.x2]="box.right" [attr.y1]="g.y" [attr.y2]="g.y"
+                    stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+              <text [attr.x]="box.left - 6" [attr.y]="g.y + 3" text-anchor="end" font-size="9" fill="var(--text3)">{{ g.label }}</text>
+            }
+            @if (targetY !== null) {
+              <line [attr.x1]="box.left" [attr.x2]="box.right" [attr.y1]="targetY" [attr.y2]="targetY"
+                    stroke="var(--volt)" stroke-width="1" stroke-dasharray="4 3" />
+            }
+            <polyline [attr.points]="polyline" fill="none" stroke="var(--ice)" stroke-width="1.6"
+                      stroke-linejoin="round" stroke-linecap="round" />
+            @for (p of points; track p.m.id) {
+              <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3.5" fill="var(--ice)" />
+            }
+          </svg>
+        </div>
+      }
+
+      @if (caseActive) {
+        <p class="section-lbl spaced">Registrar medição</p>
+        <div class="measure-form">
+          <div class="inline-fields">
+            <div class="field">
+              <label class="field-lbl" for="md-value">Valor ({{ metric.unit }})</label>
+              <input id="md-value" class="text-input" type="number" inputmode="decimal" min="0" step="any"
+                     placeholder="—" [(ngModel)]="value" (keyup.enter)="addMeasurement()" />
+            </div>
+            <div class="field">
+              <label class="field-lbl" for="md-date">Data</label>
+              <input id="md-date" class="text-input" type="date" [max]="maxDate" [(ngModel)]="measuredOn" />
+            </div>
+          </div>
+          <input class="text-input" type="text" maxlength="255" placeholder="Observação (opcional)" [(ngModel)]="notes" />
+          <button class="btn-primary compact" [disabled]="!canAdd || saving" (click)="addMeasurement()">
+            @if (saving) { <ion-spinner name="crescent"></ion-spinner> } @else { <app-icon name="plus" [size]="16"></app-icon> }
+            Registrar
+          </button>
+        </div>
+      }
+
+      <p class="section-lbl spaced">Histórico</p>
+      @for (m of measurementsDesc; track m.id) {
+        <div class="measure-row">
+          <div class="mr-main">
+            <span class="mr-value">{{ formatNumber(m.value) }}{{ metric.unit }}</span>
+            @if (deltaLabel(m)) { <span class="mr-delta" [ngClass]="deltaClass(m)">{{ deltaLabel(m) }}</span> }
+          </div>
+          <div class="mr-sub">
+            <span>{{ dateLabel(m.measuredOn) }}</span>
+            @if (m.notes) { <span class="mr-notes">· {{ m.notes }}</span> }
+          </div>
+          <button class="btn-icon" aria-label="Excluir medição" (click)="confirmDeleteMeasurement(m)">
+            <ion-icon name="trash-outline"></ion-icon>
+          </button>
+        </div>
+      } @empty {
+        <p class="empty-line">Nenhuma medição ainda.</p>
+      }
+    </div>
+  }
+</ion-content>

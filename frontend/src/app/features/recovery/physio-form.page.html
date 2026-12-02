@@ -1,0 +1,168 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>{{ isEdit ? 'Editar sessão' : 'Registrar sessão' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else {
+    <div class="inner">
+      @if (!isEdit && lastSession) {
+        <button class="btn-copy" (click)="copyLastSession()">
+          <ion-icon name="copy-outline"></ion-icon>
+          Repetir exercícios da última sessão ({{ lastSessionLabel }})
+        </button>
+      }
+
+      <div class="inline-fields">
+        <div class="field">
+          <label class="field-lbl" for="ps-date">Data</label>
+          <input id="ps-date" class="text-input" type="date" [max]="maxDate" [(ngModel)]="performedOn" />
+        </div>
+        <div class="field">
+          <label class="field-lbl" for="ps-duration">Duração <span class="opt">(min)</span></label>
+          <input
+            id="ps-duration"
+            class="text-input"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            placeholder="—"
+            [(ngModel)]="durationMinutes"
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">Local</span>
+        <div class="chip-row">
+          @for (l of locations; track l) {
+            <button class="chip" [class.selected]="location === l" (click)="location = l">{{ locationLabels[l] }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">Dor antes <span class="opt">(opcional)</span></span>
+        <div class="pain-scale">
+          @for (v of painScale; track v) {
+            <button
+              [class.selected]="painBefore === v"
+              [ngClass]="painLevel(v)"
+              (click)="setPainBefore(v)"
+            >{{ v }}</button>
+          }
+        </div>
+        <div class="pain-hint"><span>Sem dor</span><span>Pior dor possível</span></div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">Dor depois <span class="opt">(opcional)</span></span>
+        <div class="pain-scale">
+          @for (v of painScale; track v) {
+            <button
+              [class.selected]="painAfter === v"
+              [ngClass]="painLevel(v)"
+              (click)="setPainAfter(v)"
+            >{{ v }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">Recursos aplicados</span>
+        <div class="chip-row">
+          @for (m of modalityOptions; track m) {
+            <button class="chip small" [class.selected]="modalities.has(m)" (click)="toggleModality(m)">
+              {{ modalityLabels[m] }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <span class="field-lbl">Exercícios</span>
+      <datalist id="physio-exercise-names">
+        @for (n of exerciseNames; track n) {
+          <option [value]="n"></option>
+        }
+      </datalist>
+
+      @for (ex of exercises; track $index; let i = $index) {
+        <div class="exercise-card">
+          <div class="ex-header">
+            <input
+              class="ex-name-input"
+              type="text"
+              maxlength="150"
+              list="physio-exercise-names"
+              placeholder="Nome do exercício"
+              [(ngModel)]="ex.name"
+            />
+            <button class="btn-icon" (click)="removeExercise(i)" aria-label="Remover exercício">
+              <ion-icon name="trash-outline"></ion-icon>
+            </button>
+          </div>
+          <div class="ex-grid">
+            <label>
+              Séries
+              <input class="num-input" type="number" inputmode="numeric" min="1" placeholder="—" [(ngModel)]="ex.sets" />
+            </label>
+            <label>
+              Reps
+              <input class="num-input" type="number" inputmode="numeric" min="1" placeholder="—" [(ngModel)]="ex.reps" />
+            </label>
+            <label>
+              Sustentação (s)
+              <input class="num-input" type="number" inputmode="numeric" min="1" placeholder="—" [(ngModel)]="ex.holdSeconds" />
+            </label>
+          </div>
+          <input
+            class="load-input"
+            type="text"
+            maxlength="60"
+            placeholder="Carga (ex.: elástico vermelho, caneleira 2kg)"
+            [(ngModel)]="ex.load"
+          />
+        </div>
+      }
+
+      <button class="btn-dashed" (click)="addExercise()">
+        <app-icon name="plus" [size]="16"></app-icon>
+        Adicionar exercício
+      </button>
+
+      <div class="field" style="margin-top: 16px">
+        <label class="field-lbl" for="ps-notes">Observações <span class="opt">(opcional)</span></label>
+        <textarea
+          id="ps-notes"
+          class="text-area"
+          [(ngModel)]="notes"
+          placeholder="Como se sentiu, orientações do fisioterapeuta, evolução..."
+        ></textarea>
+      </div>
+    </div>
+  }
+</ion-content>
+
+@if (!loading) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner">
+      <button class="btn-primary" [disabled]="!canSave || saving" (click)="save()">
+        @if (saving) {
+          <ion-spinner name="crescent"></ion-spinner>
+          Salvando...
+        } @else {
+          <app-icon name="check" [size]="18"></app-icon>
+          {{ isEdit ? 'Salvar alterações' : 'Registrar sessão' }}
+        }
+      </button>
+    </div>
+  </ion-footer>
+}

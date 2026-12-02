@@ -34,6 +34,26 @@ h2 { font-size: 22px; font-weight: 700; color: var(--text1); margin-bottom: 4px;
   strong { font-weight: 700; }
 }
 
+.pr-list { text-align: left; }
+
+.pr-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 0.5px solid var(--border);
+  &:last-child { border-bottom: none; }
+}
+.pr-info { flex: 1; min-width: 0; }
+.pr-name {
+  display: block; font-size: 13px; font-weight: 600; color: var(--text1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pr-meta { font-size: 11px; color: var(--text3); }
+.pr-weight {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 14px; font-weight: 700; color: var(--volt);
+  white-space: nowrap; flex-shrink: 0;
+  ion-icon { font-size: 13px; }
+}
+
 .ex-row {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 0; border-bottom: 0.5px solid var(--border); text-align: left;

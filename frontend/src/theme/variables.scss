@@ -42,6 +42,10 @@
   // Ionic overrides
   --ion-background-color:             var(--bg);
   --ion-text-color:                   var(--text1);
+  // Versões RGB — o Ionic usa rgba(var(--ion-*-rgb), alpha) em vários componentes
+  // (segment-button inativo, placeholders, ícones). Sem elas o padrão é 0,0,0 (preto).
+  --ion-background-color-rgb:         10, 10, 10;
+  --ion-text-color-rgb:               255, 255, 255;
   --ion-toolbar-background:           var(--bg);
   --ion-toolbar-border-color:         var(--border);
   --ion-item-background:              var(--surface);

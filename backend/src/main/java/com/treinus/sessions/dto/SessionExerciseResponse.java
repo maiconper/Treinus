@@ -3,6 +3,7 @@ package com.treinus.sessions.dto;
 import com.treinus.sessions.SessionExercise;
 import com.treinus.sessions.SessionExerciseStatus;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ public record SessionExerciseResponse(
         Integer plannedRepsMin,
         Integer plannedRepsMax,
         Integer restSeconds,
+        BigDecimal plannedWeightKg,
         List<SessionSetResponse> sets
 ) {
     public static SessionExerciseResponse from(SessionExercise se) {
@@ -32,6 +34,7 @@ public record SessionExerciseResponse(
                 we != null ? we.getPlannedRepsMin() : null,
                 we != null ? we.getPlannedRepsMax() : null,
                 we != null ? we.getRestSeconds() : null,
+                we != null ? we.getPlannedWeightKg() : null,
                 se.getSets().stream().map(SessionSetResponse::from).toList()
         );
     }

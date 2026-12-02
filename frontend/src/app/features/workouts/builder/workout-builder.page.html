@@ -17,7 +17,6 @@
     </div>
 
     <ion-buttons slot="end">
-      <span class="draft-badge" *ngIf="step === 2 && workout">Rascunho</span>
     </ion-buttons>
   </ion-toolbar>
 
@@ -161,9 +160,9 @@
       <button class="btn-cta-ghost" (click)="finish()">Salvar e sair</button>
     </ng-container>
 
-    <!-- Step 2: sem exercícios → apenas concluir -->
+    <!-- Step 2: sem exercícios → apenas salvar -->
     <button class="btn-cta" *ngIf="step === 2 && !hasExercises" [disabled]="!workout" (click)="finish()">
-      Concluir treino
+      Salvar e sair
       <app-icon name="check" [size]="18"></app-icon>
     </button>
 

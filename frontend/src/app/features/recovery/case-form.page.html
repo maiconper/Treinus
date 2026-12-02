@@ -1,0 +1,87 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>{{ isEdit ? 'Editar acompanhamento' : 'Novo acompanhamento' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else {
+    <div class="inner">
+      <div class="field">
+        <span class="field-lbl">Tipo</span>
+        <div class="chip-row">
+          @for (t of types; track t) {
+            <button class="chip" [class.selected]="type === t" (click)="type = t">{{ typeLabels[t] }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="case-title">O que aconteceu</label>
+        <input
+          id="case-title"
+          class="text-input title-input"
+          type="text"
+          maxlength="150"
+          [(ngModel)]="title"
+          [placeholder]="titlePlaceholder"
+        />
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="case-region">Região do corpo <span class="opt">(opcional)</span></label>
+        <input
+          id="case-region"
+          class="text-input"
+          type="text"
+          maxlength="100"
+          [(ngModel)]="bodyRegion"
+          placeholder="Ex.: Joelho direito"
+        />
+        <div class="chip-row" style="margin-top: 8px">
+          @for (r of regionSuggestions; track r) {
+            <button class="chip small" [class.selected]="bodyRegion === r" (click)="bodyRegion = r">{{ r }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="case-date">{{ eventDateLabel }} <span class="opt">(opcional)</span></label>
+        <input id="case-date" class="text-input" type="date" [max]="maxDate" [(ngModel)]="eventDate" />
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="case-notes">Observações <span class="opt">(opcional)</span></label>
+        <textarea
+          id="case-notes"
+          class="text-area"
+          [(ngModel)]="notes"
+          placeholder="Diagnóstico, orientações do médico, restrições..."
+        ></textarea>
+      </div>
+    </div>
+  }
+</ion-content>
+
+@if (!loading) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner">
+      <button class="btn-primary" [disabled]="!canSave || saving" (click)="save()">
+        @if (saving) {
+          <ion-spinner name="crescent"></ion-spinner>
+          Salvando...
+        } @else {
+          <app-icon name="check" [size]="18"></app-icon>
+          {{ isEdit ? 'Salvar alterações' : 'Criar acompanhamento' }}
+        }
+      </button>
+    </div>
+  </ion-footer>
+}

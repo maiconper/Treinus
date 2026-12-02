@@ -4,6 +4,7 @@ import { Location } from '@angular/common';
 import { ModalController, ToastController } from '@ionic/angular';
 import { SessionService } from '../../../core/services/session.service';
 import { ExerciseService } from '../../../core/services/exercise.service';
+import { WorkoutService } from '../../../core/services/workout.service';
 import { Exercise } from '../../../core/models';
 import { ExercisePickerModal } from '../builder/exercise-picker.modal';
 
@@ -41,19 +42,66 @@ export class ManualRegisterPage implements OnInit {
     private location: Location,
     private sessionService: SessionService,
     private exerciseService: ExerciseService,
+    private workoutService: WorkoutService,
     private modalCtrl: ModalController,
     private toast: ToastController,
   ) {}
 
   ngOnInit() {
     const p = this.route.snapshot.queryParamMap;
-    this.date = p.get('date') ?? '';
+    this.date = p.get('date') || this.todayIso;
     this.workoutId = p.get('workoutId');
     this.programDayId = p.get('dayId');
     this.workoutName = p.get('workoutName') ?? '';
 
     this.exerciseService.list({ size: 200 }).subscribe(page => {
       this.allExercises = page.content;
+    });
+
+    if (this.workoutId) this.prefillFromWorkout(this.workoutId);
+  }
+
+  /** Data local de hoje (yyyy-MM-dd) — limite máximo do seletor. */
+  get todayIso(): string {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  }
+
+  openDatePicker(input: HTMLInputElement) {
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+    }
+  }
+
+  onDateChange(value: string) {
+    if (!value || value > this.todayIso) return;
+    if (value !== this.date) {
+      // O dia do programa veio amarrado à data original — em outra data vira treino avulso.
+      this.programDayId = null;
+    }
+    this.date = value;
+  }
+
+  /** Pré-preenche os exercícios com o planejado do treino (séries, reps e carga). */
+  private prefillFromWorkout(workoutId: string) {
+    this.workoutService.get(workoutId).subscribe({
+      next: w => {
+        if (this.exercises.length > 0) return;
+        if (!this.workoutName) this.workoutName = w.name;
+        this.exercises = [...w.exercises]
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+          .map(we => ({
+            exerciseId: we.exerciseId,
+            exerciseName: we.exerciseName,
+            sets: Array.from({ length: Math.max(1, we.plannedSets) }, () => ({
+              reps: we.plannedRepsMax ?? we.plannedRepsMin ?? null,
+              weightKg: we.plannedWeightKg ?? null,
+            })),
+          }));
+      },
+      error: () => { /* segue sem pré-preenchimento */ },
     });
   }
 

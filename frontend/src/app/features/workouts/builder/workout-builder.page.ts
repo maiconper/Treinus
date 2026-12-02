@@ -6,6 +6,7 @@ import { ExercisePickerModal } from './exercise-picker.modal';
 import { WorkoutService } from '../../../core/services/workout.service';
 import { ExerciseService } from '../../../core/services/exercise.service';
 import { Exercise, Workout, WorkoutExercise } from '../../../core/models';
+import { estimateWorkoutMinutes } from '../../../core/utils/workout-duration';
 
 const MUSCLE_GROUPS = [
   { label: 'Peito',    category: 'CHEST' },
@@ -56,6 +57,11 @@ export class WorkoutBuilderPage implements OnInit {
     if (this.workoutId) {
       this.step = 2;
       this.workoutService.get(this.workoutId).subscribe(w => {
+        // Presets são somente leitura: abre a tela de visualização/adoção.
+        if (w.preset) {
+          this.router.navigate(['/session/prepare', w.id], { replaceUrl: true });
+          return;
+        }
         this.workout = w;
         this.name = w.name;
       });
@@ -81,14 +87,10 @@ export class WorkoutBuilderPage implements OnInit {
     return this.selectedGroups.includes(category);
   }
 
-  get estimatedDuration(): string {
+  get estimatedDuration(): string | null {
     const exercises = this.workout?.exercises ?? [];
-    if (exercises.length === 0) return null as any;
-    const totalSets = exercises.reduce((sum, e) => sum + e.plannedSets, 0);
-    // ~40s per set + 90s rest between sets + 60s transition per exercise
-    const seconds = totalSets * 130 + exercises.length * 60;
-    const minutes = Math.round(seconds / 60 / 5) * 5; // round to nearest 5 min
-    return `~${minutes} min`;
+    if (exercises.length === 0) return null;
+    return `~${estimateWorkoutMinutes(exercises)} min`;
   }
 
   nextStep() {

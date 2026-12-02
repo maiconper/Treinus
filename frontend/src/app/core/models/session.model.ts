@@ -21,6 +21,7 @@ export interface SessionExercise {
   plannedRepsMin?: number;
   plannedRepsMax?: number;
   restSeconds?: number;
+  plannedWeightKg?: number;
   sets: SessionSet[];
 }
 

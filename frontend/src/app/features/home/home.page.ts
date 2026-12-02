@@ -7,7 +7,11 @@ import { SessionService } from '../../core/services/session.service';
 import { WorkoutService } from '../../core/services/workout.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ProgressService } from '../../core/services/progress.service';
+import { RecoveryService } from '../../core/services/recovery.service';
+import { daysSinceLabel, painLevel } from '../recovery/recovery.utils';
 import {
+  RecoveryCase,
+  RECOVERY_TYPE_LABELS,
   User,
   Program,
   ProgramDay,
@@ -36,6 +40,10 @@ export class HomePage implements OnInit, OnDestroy {
   workouts: Workout[] = [];
   presets: Workout[] = [];
   todaySessions: WorkoutHistoryItem[] = [];
+  activeRecoveryCases: RecoveryCase[] = [];
+  readonly recoveryTypeLabels = RECOVERY_TYPE_LABELS;
+  readonly recoveryDaysLabel = daysSinceLabel;
+  readonly painLevel = painLevel;
   weekDoneDays = new Set<number>();
   today = new Date();
   loading = true;
@@ -61,6 +69,7 @@ export class HomePage implements OnInit, OnDestroy {
     private progressService: ProgressService,
     private actionSheet: ActionSheetController,
     private alertCtrl: AlertController,
+    private recoveryService: RecoveryService,
   ) {}
 
   ngOnInit() {
@@ -110,6 +119,9 @@ export class HomePage implements OnInit, OnDestroy {
       todaySessions: this.progressService
         .getHistoryForDate(this.todayIso)
         .pipe(catchError(() => of([]))),
+      recoveryCases: this.recoveryService
+        .listCases('ACTIVE')
+        .pipe(catchError(() => of([] as RecoveryCase[]))),
       weekHistory: this.progressService
         .getHistory(0, 14)
         .pipe(
@@ -131,8 +143,10 @@ export class HomePage implements OnInit, OnDestroy {
         workouts,
         presets,
         todaySessions,
+        recoveryCases,
         weekHistory,
       }) => {
+        this.activeRecoveryCases = recoveryCases;
         this.user = user;
         this.summary = summary;
         this.activeProgram = program;
@@ -159,11 +173,15 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   get todayProgramWeek(): ProgramWeek | null {
+    return this.programWeekForDate(this.today);
+  }
+
+  private programWeekForDate(date: Date): ProgramWeek | null {
     if (!this.activeProgram?.startedAt) return null;
     const start = new Date(this.activeProgram.startedAt);
     const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    const todayDay = new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate());
-    const daysDiff = Math.floor((todayDay.getTime() - startDay.getTime()) / 86_400_000);
+    const targetDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const daysDiff = Math.floor((targetDay.getTime() - startDay.getTime()) / 86_400_000);
     const weekNumber = Math.floor(daysDiff / 7) + 1;
     return this.activeProgram.weeks.find(w => w.weekNumber === weekNumber) ?? null;
   }
@@ -212,33 +230,18 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   get todayWorkout() {
-    if (!this.activeProgram) return null;
     const todayKey = this.toBackendDay(this.today.getDay());
-    for (const week of this.activeProgram.weeks) {
-      const day = week.days.find((d) => d.dayOfWeek === todayKey && !d.restDay);
-      if (day) return day;
-    }
-    return null;
+    return this.todayProgramWeek?.days.find((d) => d.dayOfWeek === todayKey && !d.restDay) ?? null;
   }
 
   get isTodayRestDay(): boolean {
-    if (!this.activeProgram) return false;
     const todayKey = this.toBackendDay(this.today.getDay());
-    for (const week of this.activeProgram.weeks) {
-      const day = week.days.find((d) => d.dayOfWeek === todayKey && d.restDay);
-      if (day) return true;
-    }
-    return false;
+    return this.todayProgramWeek?.days.some((d) => d.dayOfWeek === todayKey && d.restDay) ?? false;
   }
 
   get todayProgramDay() {
-    if (!this.activeProgram) return null;
     const todayKey = this.toBackendDay(this.today.getDay());
-    for (const week of this.activeProgram.weeks) {
-      const day = week.days.find((d) => d.dayOfWeek === todayKey);
-      if (day) return day;
-    }
-    return null;
+    return this.todayProgramWeek?.days.find((d) => d.dayOfWeek === todayKey) ?? null;
   }
 
   get isTodayWorkoutDone(): boolean {
@@ -255,14 +258,12 @@ export class HomePage implements OnInit, OnDestroy {
 
   get tomorrowWorkout() {
     if (!this.activeProgram) return null;
-    const tomorrowKey = this.toBackendDay((this.today.getDay() + 1) % 7);
-    for (const week of this.activeProgram.weeks) {
-      const day = week.days.find(
-        (d) => d.dayOfWeek === tomorrowKey && !d.restDay,
-      );
-      if (day) return day;
-    }
-    return null;
+    const tomorrow = new Date(this.today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowKey = this.toBackendDay(tomorrow.getDay());
+    return this.programWeekForDate(tomorrow)?.days.find(
+      (d) => d.dayOfWeek === tomorrowKey && !d.restDay,
+    ) ?? null;
   }
 
   get tomorrowWorkoutDetails(): Workout | undefined {
@@ -333,7 +334,7 @@ export class HomePage implements OnInit, OnDestroy {
     if (this.weekDoneDays.has(key)) return 'done';
     if (key === this.today.getDay()) return 'today';
     if (this.activeProgram && this.isFutureDay(key)) {
-      const day = this.activeProgram.weeks[0]?.days.find(
+      const day = this.programWeekForDate(this.dateForWeekKey(key))?.days.find(
         (d) => d.dayOfWeek === this.toBackendDay(key),
       );
       if (day?.restDay) return 'rest';
@@ -342,9 +343,18 @@ export class HomePage implements OnInit, OnDestroy {
     return '';
   }
 
+  private readonly weekOrder = [1, 2, 3, 4, 5, 6, 0];
+
   private isFutureDay(key: number): boolean {
-    const order = [1, 2, 3, 4, 5, 6, 0];
-    return order.indexOf(key) > order.indexOf(this.today.getDay());
+    return this.weekOrder.indexOf(key) > this.weekOrder.indexOf(this.today.getDay());
+  }
+
+  /** Resolves the actual calendar Date for a `weekDays` key (JS Date.getDay() convention) within this week. */
+  private dateForWeekKey(key: number): Date {
+    const offset = this.weekOrder.indexOf(key) - this.weekOrder.indexOf(this.today.getDay());
+    const date = new Date(this.today);
+    date.setDate(date.getDate() + offset);
+    return date;
   }
 
   async openRestDayOptions() {
@@ -570,6 +580,19 @@ export class HomePage implements OnInit, OnDestroy {
 
   goToFullHistory() {
     this.router.navigate(['/tabs/progress'], { queryParams: { scrollTo: 'historico' } });
+  }
+
+  goToRecovery() {
+    this.router.navigate(['/tabs/home/recovery']);
+  }
+
+  openRecoveryCase(c: RecoveryCase) {
+    this.router.navigate(['/tabs/home/recovery', c.id]);
+  }
+
+  registerPhysioSession(c: RecoveryCase, event: Event) {
+    event.stopPropagation();
+    this.router.navigate(['/tabs/home/recovery', c.id, 'sessions', 'new']);
   }
 
   formatTime(iso: string): string {

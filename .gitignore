@@ -1,5 +1,54 @@
+# IDE and Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Build and Output
 backend/target/
+frontend/www/
+frontend/dist/
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+
+# Logs and Debugging
+logs/
+*.log
+hs_err_pid*.log
+
+# IDE config files
 .claude/
 .github/
-.vscode/
+*.code-workspace
+
+# Environment and Configuration
 **/application-local.yml
+.env
+.env.local
+*.yml.local
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# Package manager
+node_modules/
+package-lock.json
+yarn.lock
+
+# Build artifacts
+build-artifacts/
+dist/
+out/
+
+# Resources
+resources/
+
+# Documentation (non-code)
+docs/claude-outputs/
+docs/entrega2/
+
+# IDE Extensions
+.vscode/extensions/

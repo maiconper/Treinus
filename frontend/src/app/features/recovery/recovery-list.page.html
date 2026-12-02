@@ -1,0 +1,78 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" color="dark" (click)="goBack()">
+        <ion-icon slot="icon-only" name="arrow-back-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title>Recuperação</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="rec-content">
+  @if (loading) {
+    <div class="loading-wrap"><ion-spinner name="crescent"></ion-spinner></div>
+  } @else if (cases.length === 0) {
+    <div class="hero">
+      <div class="hero-icon">
+        <app-icon name="heart-rate" [size]="26"></app-icon>
+      </div>
+      <p class="hero-title font-display">Recuperação funcional</p>
+      <p class="hero-desc">
+        Está se recuperando de uma lesão ou cirurgia? Registre suas sessões de fisioterapia,
+        os exercícios feitos e acompanhe a evolução da dor ao longo do tempo.
+      </p>
+      <button class="btn-primary" (click)="newCase()">
+        <app-icon name="plus" [size]="18"></app-icon>
+        Iniciar acompanhamento
+      </button>
+    </div>
+  } @else {
+    <div class="inner">
+      <p class="section-lbl">Em andamento</p>
+      @for (c of activeCases; track c.id) {
+        <ng-container *ngTemplateOutlet="caseCard; context: { $implicit: c }"></ng-container>
+      } @empty {
+        <p class="empty-line">Nenhuma recuperação em andamento.</p>
+      }
+
+      @if (completedCases.length > 0) {
+        <p class="section-lbl spaced">Concluídas</p>
+        @for (c of completedCases; track c.id) {
+          <ng-container *ngTemplateOutlet="caseCard; context: { $implicit: c }"></ng-container>
+        }
+      }
+    </div>
+  }
+
+  <ng-template #caseCard let-c>
+    <button class="case-card" [class.muted]="c.status === 'COMPLETED'" (click)="openCase(c)">
+      <div class="case-top">
+        <div>
+          <p class="meta-line">
+            {{ typeLabel(c) }}@if (c.bodyRegion) { · {{ c.bodyRegion }} }
+          </p>
+          <p class="case-title font-display">{{ c.title }}</p>
+        </div>
+        @if (c.lastPain !== null) {
+          <span class="pain-chip" [ngClass]="painLevel(c.lastPain)">Dor {{ c.lastPain }}/10</span>
+        }
+      </div>
+      <p class="case-info">
+        @if (c.status === 'ACTIVE') { {{ daysSinceLabel(c) }} · }
+        {{ c.sessionsCount }} sess{{ c.sessionsCount === 1 ? 'ão' : 'ões' }}
+      </p>
+    </button>
+  </ng-template>
+</ion-content>
+
+@if (!loading && cases.length > 0) {
+  <ion-footer class="rec-footer">
+    <div class="footer-inner">
+      <button class="btn-primary" (click)="newCase()">
+        <app-icon name="plus" [size]="18"></app-icon>
+        Novo acompanhamento
+      </button>
+    </div>
+  </ion-footer>
+}
